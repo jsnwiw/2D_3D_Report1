@@ -39,68 +39,36 @@ export const DEMO_DATASET = {
 };
 
 // =============================================================================
-// 🎙️ Typecast API 기반 한국어 음성 내레이션 시스템 (MP3 우선 + 미생성 시 브라우저 TTS 폴백)
+// 🎙️ Typecast API 기반 한국어 음성 내레이션 시스템 (tc_6af54d77f4d336c400d1370d 전용)
 // =============================================================================
 let isVoiceEnabled = true;
-let currentAudio = null;
-let currentUtterance = null;
+const tourAudioPlayer = new Audio();
+tourAudioPlayer.preload = 'auto';
 
 function stopSpeech() {
-    if (currentAudio) {
-        try {
-            currentAudio.pause();
-            currentAudio.currentTime = 0;
-        } catch (e) { /* ignore */ }
-        currentAudio = null;
-    }
-    if ('speechSynthesis' in window) {
-        try {
-            window.speechSynthesis.cancel();
-        } catch (e) { /* ignore */ }
-    }
-}
-
-function speakWithBrowserTTS(text) {
-    if (!isVoiceEnabled || !text || !('speechSynthesis' in window)) return;
     try {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'ko-KR';
-        utterance.rate = 1.05;
-        utterance.pitch = 1.0;
-
-        const voices = window.speechSynthesis.getVoices();
-        const koVoice = voices.find(v => v.lang.includes('ko') || v.lang.includes('KO') || v.name.includes('Korean'));
-        if (koVoice) utterance.voice = koVoice;
-
-        currentUtterance = utterance;
-        window.speechSynthesis.speak(utterance);
-    } catch (e) {
-        console.warn('브라우저 TTS 예외:', e);
-    }
+        tourAudioPlayer.pause();
+        tourAudioPlayer.currentTime = 0;
+    } catch (e) { /* ignore */ }
 }
 
-function speakSpeech(text, phase) {
+function speakSpeech(_text, phase) {
     if (!isVoiceEnabled || !phase) return;
     stopSpeech();
 
     try {
-        const audioUrl = new URL(`../audio/step_${phase}.mp3?v=tc1`, import.meta.url).href;
-        const audio = new Audio(audioUrl);
-        currentAudio = audio;
-        audio.play().catch(() => {
-            if (currentAudio === audio) currentAudio = null;
-            speakWithBrowserTTS(text);
-        });
+        const audioUrl = new URL(`../audio/step_${phase}.mp3?v=tc2`, import.meta.url).href;
+        tourAudioPlayer.src = audioUrl;
+        tourAudioPlayer.load();
+        const playPromise = tourAudioPlayer.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch((err) => {
+                console.warn(`Typecast 오디오(step_${phase}.mp3) 재생 대기/오류:`, err);
+            });
+        }
     } catch (e) {
-        speakWithBrowserTTS(text);
+        console.warn('Typecast 오디오 로드 예외:', e);
     }
-}
-
-if ('speechSynthesis' in window) {
-    window.speechSynthesis.onvoiceschanged = () => {
-        window.speechSynthesis.getVoices();
-    };
 }
 
 // 안전한 전역 함수 호출 헬퍼
