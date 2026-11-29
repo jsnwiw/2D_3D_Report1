@@ -39,35 +39,94 @@ export const DEMO_DATASET = {
 };
 
 // =============================================================================
-// 🎙️ Typecast API 기반 한국어 음성 내레이션 시스템 (tc_6af54d77f4d336c400d1370d 전용)
+// 🎙️ Typecast 고음질 AI 음성 내레이션 + Web Speech API TTS 이중 시스템
 // =============================================================================
 let isVoiceEnabled = true;
 const tourAudioPlayer = new Audio();
 tourAudioPlayer.preload = 'auto';
+
+// 브라우저 오디오 자동재생 잠금 해제 헬퍼
+function unlockAudio() {
+    try {
+        const p = tourAudioPlayer.play();
+        if (p !== undefined) {
+            p.then(() => {
+                tourAudioPlayer.pause();
+                tourAudioPlayer.currentTime = 0;
+            }).catch(() => {});
+        }
+    } catch (e) { /* ignore */ }
+}
 
 function stopSpeech() {
     try {
         tourAudioPlayer.pause();
         tourAudioPlayer.currentTime = 0;
     } catch (e) { /* ignore */ }
+    if ('speechSynthesis' in window) {
+        try {
+            window.speechSynthesis.cancel();
+        } catch (e) { /* ignore */ }
+    }
 }
 
-function speakSpeech(_text, phase) {
-    if (!isVoiceEnabled || !phase) return;
+// 브라우저 기본 Web Speech API 한국어 TTS (폴백 엔진)
+function speakWithBrowserTTS(text) {
+    if (!isVoiceEnabled || !text || !('speechSynthesis' in window)) return;
+    try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'ko-KR';
+        utterance.rate = 1.05;
+        utterance.pitch = 1.0;
+
+        const voices = window.speechSynthesis.getVoices();
+        const koVoice = voices.find(v => (v.lang && (v.lang.includes('ko') || v.lang.includes('KO'))) || (v.name && v.name.includes('Korean')));
+        if (koVoice) {
+            utterance.voice = koVoice;
+        }
+
+        window.speechSynthesis.speak(utterance);
+        console.log('🔊 Web Speech API 한국어 TTS 재생:', text.slice(0, 25) + '...');
+    } catch (e) {
+        console.warn('🔊 Web Speech API TTS 오류:', e);
+    }
+}
+
+if ('speechSynthesis' in window) {
+    window.speechSynthesis.onvoiceschanged = () => {
+        try { window.speechSynthesis.getVoices(); } catch (e) {}
+    };
+}
+
+function speakSpeech(text, phase) {
+    console.log(`🔊 speakSpeech called – phase: ${phase}, voiceEnabled: ${isVoiceEnabled}`);
+    if (!isVoiceEnabled) return;
     stopSpeech();
 
+    if (!phase) {
+        if (text) speakWithBrowserTTS(text);
+        return;
+    }
+
     try {
-        const audioUrl = new URL(`../audio/step_${phase}.mp3?v=tc2`, import.meta.url).href;
+        // 1순위: Typecast 사전 생성 고음질 MP3 재생
+        const audioUrl = new URL(`../audio/step_${phase}.mp3?v=tc3`, import.meta.url).href;
         tourAudioPlayer.src = audioUrl;
         tourAudioPlayer.load();
+
         const playPromise = tourAudioPlayer.play();
-        if (playPromise && typeof playPromise.catch === 'function') {
-            playPromise.catch((err) => {
-                console.warn(`Typecast 오디오(step_${phase}.mp3) 재생 대기/오류:`, err);
+        if (playPromise !== undefined) {
+            playPromise.then(() => {
+                console.log(`🔊 Typecast 고음질 MP3 재생 시작: step_${phase}.mp3`);
+            }).catch((err) => {
+                console.warn(`🔊 Typecast MP3 재생 대기/차단 (step_${phase}.mp3). Web Speech TTS로 즉시 전환:`, err);
+                speakWithBrowserTTS(text);
             });
         }
     } catch (e) {
-        console.warn('Typecast 오디오 로드 예외:', e);
+        console.warn('🔊 Typecast MP3 로드 예외. Web Speech TTS로 폴백:', e);
+        speakWithBrowserTTS(text);
     }
 }
 
