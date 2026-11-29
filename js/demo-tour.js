@@ -39,36 +39,20 @@ export const DEMO_DATASET = {
 };
 
 // =============================================================================
-// 🎙️ 실시간 고품질 한국어 TTS 음성 내레이션 시스템
+// 🎙️ Typecast API 기반 한국어 음성 내레이션 시스템 (MP3 우선 + 미생성 시 브라우저 TTS 폴백)
 // =============================================================================
 let isVoiceEnabled = true;
+let currentAudio = null;
 let currentUtterance = null;
 
-function speakSpeech(text) {
-    if (!isVoiceEnabled || !('speechSynthesis' in window)) return;
-    try {
-        window.speechSynthesis.cancel(); // 이전 음성 즉시 취소
-
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'ko-KR';
-        utterance.rate = 1.05; // 안정적이고 명확한 전달 속도
-        utterance.pitch = 1.0;
-
-        // 고품질 한국어 음성 탐색
-        const voices = window.speechSynthesis.getVoices();
-        const koVoice = voices.find(v => v.lang.includes('ko') || v.lang.includes('KO') || v.name.includes('Korean'));
-        if (koVoice) {
-            utterance.voice = koVoice;
-        }
-
-        currentUtterance = utterance;
-        window.speechSynthesis.speak(utterance);
-    } catch (e) {
-        console.warn('TTS 음성 합성 예외:', e);
-    }
-}
-
 function stopSpeech() {
+    if (currentAudio) {
+        try {
+            currentAudio.pause();
+            currentAudio.currentTime = 0;
+        } catch (e) { /* ignore */ }
+        currentAudio = null;
+    }
     if ('speechSynthesis' in window) {
         try {
             window.speechSynthesis.cancel();
@@ -76,7 +60,43 @@ function stopSpeech() {
     }
 }
 
-// 음성 목록 사전 로드 (브라우저 호환성)
+function speakWithBrowserTTS(text) {
+    if (!isVoiceEnabled || !text || !('speechSynthesis' in window)) return;
+    try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'ko-KR';
+        utterance.rate = 1.05;
+        utterance.pitch = 1.0;
+
+        const voices = window.speechSynthesis.getVoices();
+        const koVoice = voices.find(v => v.lang.includes('ko') || v.lang.includes('KO') || v.name.includes('Korean'));
+        if (koVoice) utterance.voice = koVoice;
+
+        currentUtterance = utterance;
+        window.speechSynthesis.speak(utterance);
+    } catch (e) {
+        console.warn('브라우저 TTS 예외:', e);
+    }
+}
+
+function speakSpeech(text, phase) {
+    if (!isVoiceEnabled || !phase) return;
+    stopSpeech();
+
+    try {
+        const audioUrl = new URL(`../audio/step_${phase}.mp3`, import.meta.url).href;
+        const audio = new Audio(audioUrl);
+        currentAudio = audio;
+        audio.play().catch(() => {
+            if (currentAudio === audio) currentAudio = null;
+            speakWithBrowserTTS(text);
+        });
+    } catch (e) {
+        speakWithBrowserTTS(text);
+    }
+}
+
 if ('speechSynthesis' in window) {
     window.speechSynthesis.onvoiceschanged = () => {
         window.speechSynthesis.getVoices();
@@ -395,7 +415,7 @@ function toggleVoice() {
         if (typeof showToast === 'function') showToast('🔊 음성 내레이션이 켜졌습니다.');
         const step = AUTO_SCENARIO[currentScenarioIndex];
         if (step && step.speech && isTourRunning && !isPaused) {
-            speakSpeech(step.speech);
+            speakSpeech(step.speech, step.phase);
         }
     }
 }
@@ -452,7 +472,7 @@ function executeScenarioStep(index) {
 
     // 🎙️ 음성 내레이션 출력
     if (step.speech && isVoiceEnabled) {
-        speakSpeech(step.speech);
+        speakSpeech(step.speech, step.phase);
     }
 
     // 프로그레스 바 카운트다운 시작
