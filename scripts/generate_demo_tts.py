@@ -74,7 +74,8 @@ def generate_all(client: Typecast, voice_id: str, output_dir: Path) -> None:
             output=Output(audio_format="mp3"),
         )
         out_path = output_dir / f"step_{phase}.mp3"
-        client.generate_to_file(request, str(out_path))
+        response = client.text_to_speech(request)
+        out_path.write_bytes(response.audio_data)
         print(f"생성 완료: {out_path}")
 
 
