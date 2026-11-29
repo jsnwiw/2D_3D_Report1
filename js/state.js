@@ -41,6 +41,12 @@ export const appState = {
     filterKeyword: '',
     dataLimit: 30, // 기본 상위 30개 표시 (대용량 최적화)
 
+    // 저사양 기기 최적화 및 렉 방지 모드
+    lowSpecMode: false,
+    lowSpecType: '3d-lite', // '3d-lite' (3D 저사양 모델 최적화) 또는 '2d-only' (초경량 2D 모드)
+    autoAdaptLowSpec: true, // 고사양 기기에서도 실시간 부하(FPS 저하) 시 자동으로 저사양 모델 전환
+    lowSpecManualOverride: false, // 사용자가 수동으로 일반 모드 복원 시 자동 전환 일시 억제
+
     // Three.js 씬 및 3D 렌더링 객체
     scene: null,
     camera: null,
@@ -88,6 +94,20 @@ export const appState = {
         timerId: null,
         speed: 900
     }
+};
+
+// 브라우저 전역 객체에 공유
+window.appState = appState;
+
+// ---------------------------------------------------------------------------
+// 저사양 상태 초기화 함수 – 페이지 로드 시 호출
+// ---------------------------------------------------------------------------
+window.__initLowSpecStateOnLoad = () => {
+    // Enable low‑spec mode by default and set to ultra‑light 2D‑only mode
+    const init = { enabled: true, type: '2d-only', autoAdapt: false };
+    appState.lowSpecMode = init.enabled;
+    appState.lowSpecType = init.type;
+    appState.autoAdaptLowSpec = init.autoAdapt;
 };
 
 // 알림 토스트 팝업 헬퍼

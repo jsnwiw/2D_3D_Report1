@@ -1,77 +1,194 @@
-// lowspec.js – 자동으로 저사양 기기 감지하고 저해상도/2D 버전을 로드합니다.
-// https://developer.mozilla.org/en-US/docs/Web/API/Navigator/deviceMemory
-// https://developer.mozilla.org/en-US/docs/Web/API/Window/matchMedia
-
+// lowspec.js – 저사양 기기 자동 감지, 렉 방지 최적화 모드 및 2D/3D 전환
 (() => {
-  // 전역 플래그 (다른 스크립트가 확인할 수 있게 window에 정의)
+  // 기본 상태 플래그
   window.isLowSpec = false;
+  window.lowspecChart = null;
+  window.cachedLowSpecData = null;
 
-  // 1️⃣ 메모리 기반 감지 (deviceMemory가 4GB 이하이면 저사양으로 간주)
-  const mem = navigator.deviceMemory || 8; // 지원 안 될 경우 기본 8GB
-  if (mem <= 4) {
-    window.isLowSpec = true;
-  }
+  // 1️⃣ 메모리 기반 감지 (4 GB 이하이면 저사양으로 간주)
+  const mem = navigator.deviceMemory || 8;
+  if (mem <= 4) window.isLowSpec = true;
 
-  // 2️⃣ GPU 성능 힌트 – WebGL 파라미터를 통해 판단 (간단히 MAX_RENDERBUFFER_SIZE 확인)
+  // 2️⃣ CPU 코어 기반 감지 (4코어 이하)
+  const cores = navigator.hardwareConcurrency || 8;
+  if (cores <= 4) window.isLowSpec = true;
+
+  // 3️⃣ WebGL 파라미터 기반 감지 (MAX_RENDERBUFFER_SIZE ≤ 4096)
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
   if (gl) {
     const maxSize = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
-    // 대부분 저사양 기기에서는 4096 이하인 경우가 많음
-    if (maxSize && maxSize <= 4096) {
-      window.isLowSpec = true;
-    }
+    if (maxSize && maxSize <= 4096) window.isLowSpec = true;
   }
 
-  // 3️⃣ 화면 해상도(픽셀 밀도) 기반 감지 – 고해상도 화면이면 성능 부하 높음
-  if (window.devicePixelRatio && window.devicePixelRatio > 2) {
-    // 고해상도 디스플레이는 저사양 GPU에서 부하가 크므로 플래그 설정
+  // 4️⃣ 고해상도 모바일 픽셀 밀도 (DPR > 2 && 모바일 화면)
+  const isMobile = window.innerWidth <= 768 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if (isMobile && window.devicePixelRatio && window.devicePixelRatio > 2) {
     window.isLowSpec = true;
   }
 
-  console.log('[LowSpec] deviceMemory=', mem, 'maxRenderbufferSize=', gl?.getParameter(gl.MAX_RENDERBUFFER_SIZE), 'isLowSpec=', window.isLowSpec);
+  console.log('[LowSpec] deviceMemory=', mem, 'cores=', cores, 'isLowSpec=', window.isLowSpec);
 
-  // 외부에서 호출 가능한 초기화 함수
-  window.loadAppropriateResources = function () {
-    if (window.isLowSpec) {
-      // 저사양인 경우 3D 캔버스를 숨기고 2D 차트만 보여줍니다.
-      const canvasContainer = document.getElementById('canvas-container');
-      if (canvasContainer) canvasContainer.style.display = 'none';
+  // 테마별 색상 팔레트
+  const getThemePalette = (theme) => {
+    const isDark = theme === 'dark';
+    return {
+      textColor: isDark ? '#f1f5f9' : '#0f172a',
+      textMuted: isDark ? '#94a3b8' : '#475569',
+      gridColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.06)',
+      barBg: isDark ? 'rgba(168, 85, 247, 0.55)' : 'rgba(99, 102, 241, 0.65)',
+      barBorder: isDark ? 'rgba(192, 132, 252, 1)' : 'rgba(79, 70, 229, 1)',
+      tooltipBg: isDark ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.96)',
+      tooltipTitle: isDark ? '#c084fc' : '#4338ca',
+      tooltipBody: isDark ? '#f1f5f9' : '#0f172a',
+      tooltipBorder: isDark ? 'rgba(168, 85, 247, 0.4)' : 'rgba(99, 102, 241, 0.3)'
+    };
+  };
 
-      // 기존에 2D 차트가 들어갈 div가 있다면 보이게 합니다. (예시: #chart-2d)
-      const chart2d = document.getElementById('chart-2d');
-      if (chart2d) chart2d.style.display = 'block';
+  // 저사양 2D 차트 생성 또는 갱신 (실제 업로드 데이터 연동)
+  const renderLowSpecChart = (labels, values, title = '주요 실적 지표') => {
+    const ctx = document.getElementById('chart-2d-canvas')?.getContext('2d');
+    if (!ctx || typeof Chart === 'undefined') return;
 
-      // 저해상도 3D 모델/텍스처 경로를 전역 변수에 저장 (사용자는 해당 파일을 제공해야 함)
-      // 예: models/lowres/model_low.glb
-      window.lowResModelPath = 'models/lowres/model_low.glb';
-
-      // 이미 로드된 Three.js 장면이 있다면 교체 로직을 추가해야 합니다.
-      if (window.threeScene && window.threeRenderer) {
-        // 여기서는 간단히 기존 씬을 클리어하고 저해상도 모델을 로드하도록 합니다.
-        while (window.threeScene.children.length) {
-          window.threeScene.remove(window.threeScene.children[0]);
-        }
-        const loader = new THREE.GLTFLoader();
-        loader.load(window.lowResModelPath, gltf => {
-          window.threeScene.add(gltf.scene);
-        }, undefined, err => {
-          console.error('Low‑res model load error', err);
-        });
-      }
+    if (labels && values) {
+      window.cachedLowSpecData = { labels, values, title };
+    } else if (window.cachedLowSpecData) {
+      labels = window.cachedLowSpecData.labels;
+      values = window.cachedLowSpecData.values;
+      title = window.cachedLowSpecData.title;
     } else {
-      // 고사양인 경우 기존 3D 씬을 활성화하고 2D 차트를 숨깁니다.
-      const canvasContainer = document.getElementById('canvas-container');
-      if (canvasContainer) canvasContainer.style.display = 'block';
-      const chart2d = document.getElementById('chart-2d');
-      if (chart2d) chart2d.style.display = 'none';
+      labels = ['항목 A', '항목 B', '항목 C', '항목 D', '항목 E'];
+      values = [28, 45, 19, 36, 52];
+    }
+
+    const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+    const palette = getThemePalette(currentTheme);
+
+    if (window.lowspecChart) {
+      window.lowspecChart.destroy();
+      window.lowspecChart = null;
+    }
+
+    window.lowspecChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: labels.slice(0, 30),
+        datasets: [{
+          label: title,
+          data: values.slice(0, 30),
+          backgroundColor: palette.barBg,
+          borderColor: palette.barBorder,
+          borderWidth: 2,
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 300 },
+        plugins: {
+          legend: {
+            display: true,
+            labels: {
+              color: palette.textColor,
+              font: { weight: '700', size: 12 }
+            }
+          },
+          tooltip: {
+            backgroundColor: palette.tooltipBg,
+            titleColor: palette.tooltipTitle,
+            bodyColor: palette.tooltipBody,
+            borderColor: palette.tooltipBorder,
+            borderWidth: 1,
+            padding: 10,
+            cornerRadius: 8
+          }
+        },
+        scales: {
+          x: {
+            ticks: {
+              color: palette.textColor,
+              font: { weight: '600' },
+              maxRotation: 45
+            },
+            grid: { color: palette.gridColor }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: { color: palette.textColor, font: { weight: '600' } },
+            grid: { color: palette.gridColor }
+          }
+        }
+      }
+    });
+  };
+
+  window.__renderLowSpecChartWithData = (labels, values, title) => {
+    renderLowSpecChart(labels, values, title);
+  };
+
+  // UI 이벤트 리스너 및 초기화
+  const initLowSpecControls = () => {
+    const btnToggle = document.getElementById('btn-lowspec-toggle');
+    const menuCheckbox = document.getElementById('menu-lowspec-toggle');
+    const menuType = document.getElementById('menu-lowspec-type');
+    const to3dBtn = document.getElementById('lowspec-to-3d-btn');
+
+    // 상단 툴바 토글 버튼 클릭
+    btnToggle?.addEventListener('click', () => {
+      const isCurrentlyOn = document.getElementById('canvas-container')?.style.display === 'none' ||
+                            window.appState?.lowSpecMode;
+      const nextState = !isCurrentlyOn;
+      const type = menuType ? menuType.value : '3d-lite';
+      if (window.__setLowSpecMode) {
+        window.__setLowSpecMode(nextState, type);
+      }
+    });
+
+    // 메뉴 드로어 체크박스 변경
+    menuCheckbox?.addEventListener('change', (e) => {
+      const type = menuType ? menuType.value : '3d-lite';
+      if (window.__setLowSpecMode) {
+        window.__setLowSpecMode(e.target.checked, type);
+      }
+    });
+
+    // 메뉴 드로어 모드 변경 (3D 라이트 vs 2D 전용)
+    menuType?.addEventListener('change', (e) => {
+      if (window.__setLowSpecMode) {
+        window.__setLowSpecMode(true, e.target.value);
+      }
+    });
+
+    // 2D 카드에서 3D로 즉시 전환 버튼
+    to3dBtn?.addEventListener('click', () => {
+      if (window.__setLowSpecMode) {
+        window.__setLowSpecMode(true, '3d-lite');
+      }
+    });
+
+    // 테마 변경 시 저사양 차트 색상 실시간 동기화
+    window.addEventListener('themechange', () => {
+      renderLowSpecChart();
+    });
+
+    // 저장된 설정 복원 또는 저사양 자동 적용
+    let savedMode = null;
+    let savedType = '3d-lite';
+    try {
+      savedMode = localStorage.getItem('lowSpecMode');
+      savedType = localStorage.getItem('lowSpecType') || '3d-lite';
+    } catch (e) {}
+
+    const shouldEnable = savedMode === 'true' || (savedMode === null && window.isLowSpec);
+    if (shouldEnable && window.__setLowSpecMode) {
+      window.__setLowSpecMode(true, savedType);
     }
   };
 
-  // DOMContentLoaded 시 자동 실행
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => window.loadAppropriateResources());
+    document.addEventListener('DOMContentLoaded', initLowSpecControls);
   } else {
-    window.loadAppropriateResources();
+    initLowSpecControls();
   }
 })();
