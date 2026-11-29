@@ -85,7 +85,7 @@ function speakSpeech(text, phase) {
     stopSpeech();
 
     try {
-        const audioUrl = new URL(`../audio/step_${phase}.mp3`, import.meta.url).href;
+        const audioUrl = new URL(`../audio/step_${phase}.mp3?v=tc1`, import.meta.url).href;
         const audio = new Audio(audioUrl);
         currentAudio = audio;
         audio.play().catch(() => {
