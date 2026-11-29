@@ -19,7 +19,8 @@
 
 ## 🌐 Quick Links & Demo
 - 🔗 **노션 통합 포트폴리오 허브:** [https://app.notion.com/p/42383340231e8094972df457ecb7b0f6](https://app.notion.com/p/42383340231e8094972df457ecb7b0f6)
-- 🚀 **라이브 배포 웹사이트:** [https://jsnwiw.github.io/2D_3D_Report1/](https://jsnwiw.github.io/2D_3D_Report1/)
+- 🚀 **일반 분석 대시보드:** [https://jsnwiw.github.io/2D_3D_Report1/](https://jsnwiw.github.io/2D_3D_Report1/)
+- 🎙️ **3D ➔ 2D 라이브 시연 쇼케이스 (음성 지원):** [https://jsnwiw.github.io/2D_3D_Report1/demo.html](https://jsnwiw.github.io/2D_3D_Report1/demo.html)
 - 📱 **모바일 & PWA 지원:** 모바일 홈 화면 설치 및 Service Worker 오프라인 캐싱 지원
 
 ---
