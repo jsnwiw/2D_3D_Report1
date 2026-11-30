@@ -7,8 +7,10 @@ chrome-debug/
 DevToolsActivePort
 
 # 배포에서 제외할 발표 자료 및 PPT 생성 스크립트
+*.ppt
 *.pptx
 ~$*.pptx
 발표대본.*
+발표대본*.txt
 create_ppt.py
 create_ppt.ps1
