@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Device Demo Page</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="device-demo/demo.css">
+</head>
+<body>
+  <!-- Dev‑mode 전용 UI (devMode=1 쿼리 시 표시) -->
+  <div class="device-mode-switch-group" role="group" aria-label="디바이스 모드 선택">
+    <button type="button" class="device-mode-btn" data-mode="desktop" title="🖥️ 데스크탑 (1440×900)">🖥️</button>
+    <button type="button" class="device-mode-btn" data-mode="laptop" title="💻 노트북 (1024×768)">💻</button>
+    <button type="button" class="device-mode-btn" data-mode="mobile" title="📱 모바일 (360×800)">📱</button>
+  </div>
+
+  <!-- 데모 영역 -->
+  <div class="demo-device" id="demo-device">DESKTOP</div>
+
+  <script src="device-demo/demo.js"></script>
+</body>
+</html>

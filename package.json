@@ -5,8 +5,12 @@
   "main": "index.html",
   "scripts": {
     "add-patch": "node scripts/add_patch_note.js",
-    "sync-projects": "node scripts/sync_github_projects.js"
+    "sync-projects": "node scripts/sync_github_projects.js",
+    "test": "playwright test"
   },
   "author": "",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "playwright": "^1.45.0"
+  }
 }
