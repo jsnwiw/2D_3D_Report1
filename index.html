@@ -24,41 +24,6 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <!-- 엑셀(.xlsx, .xls) 바이너리 파싱 지원 SheetJS 라이브러리 -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<style>
-/* Demo용 디바이스 화면 전환 */
-.demo-device {
-  width: 100%;
-  max-width: 900px;
-  height: 500px;
-  background: #1a1a1a;
-  border: 2px solid #555;
-  margin: 20px auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-size: 1.2rem;
-  transition: all 0.3s ease;
-}
-/* 모바일(360x800) */
-body[data-device-mode="mobile"] .demo-device {
-  width: 360px;
-  height: 800px;
-}
-/* 노트북(1024x768) */
-body[data-device-mode="laptop"] .demo-device {
-  width: 1024px;
-  height: 768px;
-}
-/* 데스크탑(1440x900) */
-body[data-device-mode="desktop"] .demo-device {
-  width: 1440px;
-  height: 900px;
-}
-/* dev‑mode 전용 UI */
-body.dev-mode .device-mode-switch-group { display: flex; margin: 10px auto; justify-content: center; gap: 8px; }
-</style>
-    <link rel='stylesheet' href='device-demo/demo.css'>
 </head>
 <body>
 <header id="system-info" class="system-info no-print" style="display: none !important;">
@@ -159,6 +124,7 @@ body.dev-mode .device-mode-switch-group { display: flex; margin: 10px auto; just
                 </select>
             </div>
             <button id="btn-auto-rotate" title="3D 자동 회전 뷰"><span class="toolbar-icon" aria-hidden="true">🔄</span> 회전</button>
+            <button id="btn-auto-demo" class="auto-demo-btn" title="샘플 데이터로 3D 차트 및 시점을 자동 순회 시연합니다"><span class="toolbar-icon" aria-hidden="true">🎬</span> 자동 시연</button>
             <button id="btn-reset-camera" title="태블릿/모니터 화면 크기에 맞춰 3D 시점 자동 최적화"><span class="toolbar-icon" aria-hidden="true">🎥</span> 맞춤</button>
             <button id="btn-iso-view" title="대각 입체 뷰"><span class="toolbar-icon" aria-hidden="true">📐</span> 아이소</button>
             <button id="btn-top-view" title="위에서 보기"><span class="toolbar-icon" aria-hidden="true">⬆</span> 탑뷰</button>
@@ -1126,7 +1092,21 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
-<div class="demo-device" id="demo-device">DESKTOP</div>
-<script src="device-demo/demo.js"></script>
+    <!-- 자동 시연 모드 플로팅 컨트롤 바 -->
+    <div id="auto-demo-bar" class="auto-demo-bar no-print" hidden role="region" aria-label="자동 시연 제어">
+        <div class="auto-demo-bar-header">
+            <span class="auto-demo-badge">🎬 자동 시연 중</span>
+            <span id="auto-demo-step-text" class="auto-demo-step-text">1/6 · 3D 입체 직육면체 막대</span>
+        </div>
+        <div class="auto-demo-progress-track">
+            <div id="auto-demo-progress-fill" class="auto-demo-progress-fill"></div>
+        </div>
+        <div class="auto-demo-actions">
+            <button type="button" id="auto-demo-prev" title="이전 시연 단계">⏮ 이전</button>
+            <button type="button" id="auto-demo-toggle-pause" title="일시정지 / 재개">⏸ 일시정지</button>
+            <button type="button" id="auto-demo-next" title="다음 시연 단계">⏭ 다음</button>
+            <button type="button" id="auto-demo-stop" class="auto-demo-stop-btn" title="자동 시연 종료">⏹ 종료</button>
+        </div>
+    </div>
 </body>
 </html>

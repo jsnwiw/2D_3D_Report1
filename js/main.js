@@ -23,6 +23,7 @@ import { render2DChart, bindChartPanelControls, getFilteredRows } from './chart2
 import { initTimePlayer, bindTimelineEvents, updateTimePlayerUI } from './timeline.js';
 import { bindAiReportEvents, updateReportRecommendationUI } from './ai-report.js';
 import { initDeviceModes, setDeviceMode } from './device-modes.js';
+import { initAutoDemo } from './auto-demo.js';
 import {
     setupAccordionUI,
     setupMenuScroll,
@@ -335,6 +336,7 @@ async function bootstrapApp() {
         setupFloating3DToolbar(applyVisualization);
         initSystemInfo();
         initDeviceModes();
+        initAutoDemo();
 
         console.log('✅ 모든 서브시스템 및 모듈 초기화 완료!');
     } catch (err) {

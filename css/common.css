@@ -2791,3 +2791,117 @@ body.upload-collapsed #chart-panel {
     color: #fff;
     box-shadow: 0 0 10px rgba(99, 102, 241, 0.3);
 }
+
+/* ==============================================================================
+   자동 시연 모드 (Auto-Demo Mode) 버튼 및 플로팅 컨트롤 바
+   ============================================================================== */
+.auto-demo-btn.active {
+    background: linear-gradient(135deg, #4f46e5, #06b6d4) !important;
+    color: #ffffff !important;
+    border-color: rgba(165, 180, 252, 0.7) !important;
+    box-shadow: 0 0 12px rgba(79, 70, 229, 0.45);
+}
+
+.auto-demo-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 1200;
+    min-width: 320px;
+    max-width: calc(100vw - 24px);
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: rgba(15, 23, 42, 0.9);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
+    color: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.auto-demo-bar[hidden] {
+    display: none !important;
+}
+
+.auto-demo-bar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12.5px;
+}
+
+.auto-demo-badge {
+    font-weight: 700;
+    color: #38bdf8;
+    white-space: nowrap;
+}
+
+.auto-demo-step-text {
+    font-weight: 600;
+    color: #e2e8f0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.auto-demo-progress-track {
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.25);
+    overflow: hidden;
+}
+
+.auto-demo-progress-fill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #6366f1, #22d3ee);
+    border-radius: 999px;
+}
+
+.auto-demo-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.auto-demo-actions button {
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(30, 41, 59, 0.9);
+    color: #f1f5f9;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.auto-demo-actions button:hover {
+    background: rgba(79, 70, 229, 0.7);
+}
+
+.auto-demo-actions .auto-demo-stop-btn {
+    background: rgba(220, 38, 38, 0.22);
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fecaca;
+}
+
+.auto-demo-actions .auto-demo-stop-btn:hover {
+    background: rgba(220, 38, 38, 0.75);
+    color: #ffffff;
+}
+
+@media (max-width: 600px) {
+    .auto-demo-bar {
+        bottom: 76px;
+        min-width: 280px;
+    }
+}
