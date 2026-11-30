@@ -101,7 +101,22 @@
                     <option value="lowres-model">⚡ 저사양 경량 모델 (GLB)</option>
                 </select>
             </div>
-            <button type="button" id="btn-switch-to-mobile" class="platform-switch-btn" title="스마트폰/모바일 최적화 화면으로 이동"><span class="toolbar-icon">📱</span> 모바일 버전</button>
+            <!-- [신규] 디바이스 화면 모드 전환 버튼 그룹 (데스크탑 / 노트북 / 휴대폰) -->
+            <div class="device-mode-switch-group" id="device-mode-switch" role="group" aria-label="화면 디바이스 모드 선택">
+                <button type="button" class="device-mode-btn active" data-mode="desktop" title="🖥️ 데스크탑 모드 (1440px+ 대화면 고해상도 최적화, Alt+1)">
+                    <span class="mode-icon">🖥️</span>
+                    <span class="mode-name">데스크탑</span>
+                </button>
+                <button type="button" class="device-mode-btn" data-mode="laptop" title="💻 노트북 모드 (13~16인치 콤팩트 화면 최적화, Alt+2)">
+                    <span class="mode-icon">💻</span>
+                    <span class="mode-name">노트북</span>
+                </button>
+                <button type="button" class="device-mode-btn" data-mode="mobile" title="📱 휴대폰 모드 (스마트폰 터치 뷰포트 & 하단 빠른 메뉴, Alt+3)">
+                    <span class="mode-icon">📱</span>
+                    <span class="mode-name">휴대폰</span>
+                </button>
+            </div>
+            <button type="button" id="btn-toggle-phone-frame" class="btn-phone-frame-toggle" title="아이폰/갤럭시 형태의 스마트폰 프레임으로 미리보기합니다">📱 스마트폰 프레임</button>
             <button id="btn-auto-rotate" title="3D 자동 회전 뷰"><span class="toolbar-icon" aria-hidden="true">🔄</span> 회전</button>
             <button id="btn-reset-camera" title="태블릿/모니터 화면 크기에 맞춰 3D 시점 자동 최적화"><span class="toolbar-icon" aria-hidden="true">🎥</span> 맞춤</button>
             <button id="btn-iso-view" title="대각 입체 뷰"><span class="toolbar-icon" aria-hidden="true">📐</span> 아이소</button>
@@ -183,6 +198,31 @@
         </div>
 
         <div class="menu-content">
+            <!-- [신규] 디바이스 화면 모드 (데스크탑 / 노트북 / 휴대폰) 설정 박스 -->
+            <div class="menu-device-box">
+                <div class="menu-device-box-header">
+                    <span>🖥️📱 디바이스 화면 모드</span>
+                    <span class="menu-device-badge" id="menu-device-current-badge">🖥️ 데스크탑 모드</span>
+                </div>
+                <div class="menu-device-buttons">
+                    <button type="button" class="menu-device-btn active" data-mode="desktop" title="🖥️ 데스크탑 모드 (Alt+1)">
+                        <span class="btn-icon">🖥️</span>
+                        <span class="btn-label">데스크탑</span>
+                        <span class="btn-desc">1440p+ 와이드</span>
+                    </button>
+                    <button type="button" class="menu-device-btn" data-mode="laptop" title="💻 노트북 모드 (Alt+2)">
+                        <span class="btn-icon">💻</span>
+                        <span class="btn-label">노트북</span>
+                        <span class="btn-desc">13~16인치 콤팩트</span>
+                    </button>
+                    <button type="button" class="menu-device-btn" data-mode="mobile" title="📱 휴대폰 모드 (Alt+3)">
+                        <span class="btn-icon">📱</span>
+                        <span class="btn-label">휴대폰</span>
+                        <span class="btn-desc">터치 퀵 메뉴</span>
+                    </button>
+                </div>
+            </div>
+
             <!-- [섹션 1] 선택된 개체 상세 카드 (3D 오브젝트 클릭 시 동적 표시) -->
             <div class="accordion-item" id="detail-card-section" style="display:none;">
                 <div class="accordion-header" data-target="detail-card-body">

@@ -364,7 +364,7 @@ export function handleAdaptiveResize() {
 
 function updateDeviceLayoutClass(w, h, aspect) {
     const b = document.body;
-    b.classList.remove('device-mobile', 'device-tablet', 'device-desktop', 'device-ultrawide', 'screen-portrait', 'screen-landscape');
+    b.classList.remove('device-mobile', 'device-laptop', 'device-tablet', 'device-desktop', 'device-ultrawide', 'screen-portrait', 'screen-landscape');
 
     if (aspect < 1.1) {
         b.classList.add('screen-portrait');
@@ -372,10 +372,18 @@ function updateDeviceLayoutClass(w, h, aspect) {
         b.classList.add('screen-landscape');
     }
 
+    if (appState.deviceMode) {
+        b.classList.add(`device-${appState.deviceMode}`);
+        document.documentElement.setAttribute('data-device-mode', appState.deviceMode);
+        return;
+    }
+
     if (w < 600) {
         b.classList.add('device-mobile');
     } else if (w <= 1024) {
         b.classList.add('device-tablet');
+    } else if (w <= 1440) {
+        b.classList.add('device-laptop');
     } else if (w <= 1920) {
         b.classList.add('device-desktop');
     } else {

@@ -22,6 +22,7 @@ import { initThreeScene, render3DVisualization, bindCameraControls } from './ren
 import { render2DChart, bindChartPanelControls, getFilteredRows } from './chart2d.js';
 import { initTimePlayer, bindTimelineEvents, updateTimePlayerUI } from './timeline.js';
 import { bindAiReportEvents, updateReportRecommendationUI } from './ai-report.js';
+import { initDeviceModes, setDeviceMode } from './device-modes.js';
 import {
     setupAccordionUI,
     setupMenuScroll,
@@ -333,6 +334,7 @@ async function bootstrapApp() {
         bindFilterAndOptionEvents();
         setupFloating3DToolbar(applyVisualization);
         initSystemInfo();
+        initDeviceModes();
 
         console.log('✅ 모든 서브시스템 및 모듈 초기화 완료!');
     } catch (err) {

@@ -1,0 +1,591 @@
+/* ==============================================================================
+ * [css/device-modes.css] 3D & 2D 인터랙티브 데이터 분석 시스템 - 디바이스 모드 스타일
+ * ==============================================================================
+ * 지원 모드:
+ * 1. 데스크탑 모드 (Desktop Mode) : 1440px+ 대화면 모니터, 와이드 멀티윈도우 레이아웃
+ * 2. 노트북 모드   (Laptop Mode)  : 13~16인치 랩탑 (1366x768~1080p 고배율) 콤팩트 최적화
+ * 3. 휴대폰 모드   (Mobile Mode)  : 스마트폰 터치 제스처, 하단 퀵 액션바, 풀스크린 탭뷰
+ * ==============================================================================
+ */
+
+/* ==============================================================================
+   1. 상단 바 & 메뉴 내 디바이스 모드 전환 버튼 UI
+   ============================================================================== */
+.device-mode-switch-group {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid rgba(99, 102, 241, 0.35);
+    border-radius: 9999px;
+    padding: 2px;
+    gap: 2px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+    flex-shrink: 0;
+}
+
+html[data-theme="light"] .device-mode-switch-group {
+    background: rgba(241, 245, 249, 0.85);
+    border: 1px solid rgba(99, 102, 241, 0.25);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.device-mode-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 9px;
+    border-radius: 9999px;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    white-space: nowrap;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+}
+
+html[data-theme="light"] .device-mode-btn {
+    color: #475569;
+}
+
+.device-mode-btn:hover {
+    color: #f8fafc;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="light"] .device-mode-btn:hover {
+    color: #0f172a;
+    background: rgba(0, 0, 0, 0.06);
+}
+
+.device-mode-btn.active {
+    color: #ffffff !important;
+    background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%) !important;
+    box-shadow: 0 2px 8px rgba(99, 102, 241, 0.45);
+    font-weight: 700;
+}
+
+.device-mode-btn .mode-icon {
+    font-size: 13px;
+    line-height: 1;
+}
+
+.device-mode-btn .mode-name {
+    font-size: 11px;
+    letter-spacing: -0.2px;
+}
+
+/* 휴대폰 모드 전용 프레임 토글 버튼 */
+.btn-phone-frame-toggle {
+    display: none;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: rgba(99, 102, 241, 0.18);
+    border: 1px dashed rgba(129, 140, 248, 0.5);
+    color: #818cf8;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+html[data-theme="light"] .btn-phone-frame-toggle {
+    background: rgba(99, 102, 241, 0.1);
+    color: #4f46e5;
+}
+
+.btn-phone-frame-toggle:hover {
+    background: rgba(99, 102, 241, 0.28);
+    color: #ffffff;
+}
+
+html[data-device-mode="mobile"] .btn-phone-frame-toggle {
+    display: inline-flex;
+}
+
+/* 메뉴 드로어 내 디바이스 모드 설정 박스 */
+.menu-device-box {
+    margin-bottom: 14px;
+    padding: 12px;
+    border-radius: 16px;
+    background: var(--fg-glass-card-bg, rgba(30, 41, 59, 0.6));
+    border: 1px solid rgba(99, 102, 241, 0.25);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.menu-device-box-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--db-text, #f1f5f9);
+}
+
+.menu-device-badge {
+    padding: 2px 8px;
+    border-radius: 9999px;
+    background: rgba(99, 102, 241, 0.2);
+    border: 1px solid rgba(99, 102, 241, 0.4);
+    color: #818cf8;
+    font-size: 10.5px;
+    font-weight: 600;
+}
+
+html[data-theme="light"] .menu-device-badge {
+    color: #4f46e5;
+    background: rgba(99, 102, 241, 0.12);
+}
+
+.menu-device-buttons {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+
+.menu-device-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 4px;
+    border-radius: 10px;
+    border: 1px solid rgba(99, 102, 241, 0.2);
+    background: rgba(15, 23, 42, 0.4);
+    color: var(--db-text, #cbd5e1);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    gap: 3px;
+    text-align: center;
+}
+
+html[data-theme="light"] .menu-device-btn {
+    background: rgba(255, 255, 255, 0.7);
+    color: #334155;
+    border-color: rgba(99, 102, 241, 0.15);
+}
+
+.menu-device-btn:hover {
+    border-color: rgba(99, 102, 241, 0.5);
+    background: rgba(99, 102, 241, 0.15);
+    color: #ffffff;
+}
+
+html[data-theme="light"] .menu-device-btn:hover {
+    color: #0f172a;
+    background: rgba(99, 102, 241, 0.1);
+}
+
+.menu-device-btn.active {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.3) 0%, rgba(79, 70, 229, 0.35) 100%);
+    border: 1.5px solid #6366f1;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
+}
+
+html[data-theme="light"] .menu-device-btn.active {
+    color: #3730a3;
+    background: rgba(99, 102, 241, 0.15);
+    border-color: #4f46e5;
+}
+
+.menu-device-btn .btn-icon {
+    font-size: 18px;
+    line-height: 1;
+}
+
+.menu-device-btn .btn-label {
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.menu-device-btn .btn-desc {
+    font-size: 9.5px;
+    opacity: 0.75;
+    white-space: nowrap;
+}
+
+/* ==============================================================================
+   2. 데스크탑 모드 (Desktop Mode) 스타일 오버라이드
+   ============================================================================== */
+html[data-device-mode="desktop"] #mobile-action-bar,
+body.device-desktop #mobile-action-bar {
+    display: none !important;
+}
+
+html[data-device-mode="desktop"] .desktop-only,
+body.device-desktop .desktop-only {
+    display: inherit !important;
+}
+
+html[data-device-mode="desktop"] .mobile-only,
+body.device-desktop .mobile-only {
+    display: none !important;
+}
+
+html[data-device-mode="desktop"] .floating-3d-toolbar,
+body.device-desktop .floating-3d-toolbar {
+    display: flex !important;
+}
+
+html[data-device-mode="desktop"] #top-bar,
+body.device-desktop #top-bar {
+    height: 54px;
+    padding: 0 20px;
+}
+
+html[data-device-mode="desktop"] .top-bar-left h1,
+body.device-desktop .top-bar-left h1 {
+    font-size: 15.5px;
+}
+
+html[data-device-mode="desktop"] .upload-card,
+body.device-desktop .upload-card {
+    width: 380px;
+    top: 66px;
+    left: 20px;
+}
+
+html[data-device-mode="desktop"] .menu-drawer,
+body.device-desktop .menu-drawer {
+    width: 380px;
+    top: 66px;
+    right: 20px;
+    bottom: 20px;
+    max-height: calc(100dvh - 86px);
+}
+
+html[data-device-mode="desktop"] #chart-panel,
+body.device-desktop #chart-panel {
+    width: 520px;
+    left: 20px;
+    bottom: 20px;
+    max-height: calc(100vh - 220px);
+}
+
+html[data-device-mode="desktop"] #chart-panel.maximized,
+body.device-desktop #chart-panel.maximized {
+    width: calc(100vw - 440px);
+    max-height: calc(100vh - 90px);
+}
+
+html[data-device-mode="desktop"] #chart-wrapper,
+body.device-desktop #chart-wrapper {
+    min-height: 240px;
+    max-height: 300px;
+}
+
+html[data-device-mode="desktop"] #chart-wrapper canvas,
+body.device-desktop #chart-wrapper canvas {
+    max-height: 280px;
+}
+
+/* ==============================================================================
+   3. 노트북 모드 (Laptop Mode) 스타일 오버라이드
+   ============================================================================== */
+html[data-device-mode="laptop"] #mobile-action-bar,
+body.device-laptop #mobile-action-bar {
+    display: none !important;
+}
+
+html[data-device-mode="laptop"] .desktop-only,
+body.device-laptop .desktop-only {
+    display: inherit !important;
+}
+
+html[data-device-mode="laptop"] .mobile-only,
+body.device-laptop .mobile-only {
+    display: none !important;
+}
+
+html[data-device-mode="laptop"] .floating-3d-toolbar,
+body.device-laptop .floating-3d-toolbar {
+    display: flex !important;
+    transform: scale(0.85);
+    transform-origin: bottom center;
+    bottom: 14px;
+}
+
+html[data-device-mode="laptop"] #top-bar,
+body.device-laptop #top-bar {
+    height: 44px !important;
+    padding: 0 12px !important;
+}
+
+html[data-device-mode="laptop"] .top-bar-left h1,
+body.device-laptop .top-bar-left h1 {
+    font-size: 13.5px !important;
+}
+
+html[data-device-mode="laptop"] .top-bar-right,
+body.device-laptop .top-bar-right {
+    gap: 4px !important;
+}
+
+html[data-device-mode="laptop"] .top-bar-right button,
+body.device-laptop .top-bar-right button,
+html[data-device-mode="laptop"] .top-bar-right select,
+body.device-laptop .top-bar-right select {
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+}
+
+html[data-device-mode="laptop"] .topbar-style-wrap,
+body.device-laptop .topbar-style-wrap {
+    padding: 2px 6px !important;
+}
+
+html[data-device-mode="laptop"] .topbar-style-select,
+body.device-laptop .topbar-style-select {
+    max-width: 120px !important;
+    font-size: 11px !important;
+}
+
+html[data-device-mode="laptop"] .gpu-badge,
+body.device-laptop .gpu-badge {
+    padding: 2px 6px !important;
+    font-size: 10.5px !important;
+}
+
+html[data-device-mode="laptop"] .upload-card,
+body.device-laptop .upload-card {
+    width: 310px !important;
+    top: 52px !important;
+    left: 12px !important;
+    padding: 12px !important;
+}
+
+html[data-device-mode="laptop"] .menu-drawer,
+body.device-laptop .menu-drawer {
+    width: 320px !important;
+    top: 52px !important;
+    right: 12px !important;
+    bottom: 12px !important;
+    max-height: calc(100dvh - 64px) !important;
+    padding: 12px !important;
+}
+
+html[data-device-mode="laptop"] #chart-panel,
+body.device-laptop #chart-panel {
+    width: 400px !important;
+    left: 12px !important;
+    bottom: 12px !important;
+    max-height: calc(100vh - 240px) !important;
+    padding: 12px !important;
+}
+
+html[data-device-mode="laptop"] #chart-panel.maximized,
+body.device-laptop #chart-panel.maximized {
+    width: calc(100vw - 360px) !important;
+    max-height: calc(100vh - 70px) !important;
+}
+
+html[data-device-mode="laptop"] #chart-wrapper,
+body.device-laptop #chart-wrapper {
+    min-height: 180px !important;
+    max-height: 230px !important;
+}
+
+html[data-device-mode="laptop"] #chart-wrapper canvas,
+body.device-laptop #chart-wrapper canvas {
+    max-height: 210px !important;
+}
+
+html[data-device-mode="laptop"] #data-table-scroll,
+body.device-laptop #data-table-scroll {
+    max-height: 150px !important;
+}
+
+/* ==============================================================================
+   4. 휴대폰 모드 (Mobile Phone Mode) 스타일 오버라이드
+   ============================================================================== */
+html[data-device-mode="mobile"] #mobile-action-bar,
+body.device-mobile #mobile-action-bar {
+    display: flex !important;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    justify-content: space-around;
+    gap: 3px;
+    padding: 5px 4px calc(5px + env(safe-area-inset-bottom, 0px));
+    background: var(--fg-glass-panel-bg, rgba(15, 23, 42, 0.97));
+    border-top: var(--fg-glass-border, 1px solid rgba(99, 102, 241, 0.35));
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+html[data-device-mode="mobile"] .desktop-only,
+body.device-mobile .desktop-only {
+    display: none !important;
+}
+
+html[data-device-mode="mobile"] .mobile-only,
+body.device-mobile .mobile-only {
+    display: inherit !important;
+}
+
+html[data-device-mode="mobile"] .floating-3d-toolbar,
+body.device-mobile .floating-3d-toolbar {
+    display: none !important;
+}
+
+html[data-device-mode="mobile"] #top-bar,
+body.device-mobile #top-bar {
+    height: 48px !important;
+    padding: 0 8px !important;
+}
+
+html[data-device-mode="mobile"] .top-bar-left h1,
+body.device-mobile .top-bar-left h1 {
+    font-size: 12.5px !important;
+}
+
+html[data-device-mode="mobile"] .top-bar-left .status,
+body.device-mobile .top-bar-left .status {
+    display: none !important;
+}
+
+html[data-device-mode="mobile"] .gpu-badge,
+body.device-mobile .gpu-badge {
+    padding: 2px 6px !important;
+    font-size: 10px !important;
+}
+
+html[data-device-mode="mobile"] .gpu-badge-fps,
+body.device-mobile .gpu-badge-fps {
+    display: none !important;
+}
+
+/* 휴대폰 모드 상단 바의 중복/불필요 버튼 숨김 및 스타일 셀렉트 유지 */
+html[data-device-mode="mobile"] #btn-auto-rotate,
+html[data-device-mode="mobile"] #btn-reset-camera,
+html[data-device-mode="mobile"] #btn-iso-view,
+html[data-device-mode="mobile"] #btn-top-view,
+html[data-device-mode="mobile"] #btn-front-view,
+html[data-device-mode="mobile"] #btn-toggle-grid,
+html[data-device-mode="mobile"] #btn-toggle-labels,
+html[data-device-mode="mobile"] #btn-toggle-timeline,
+html[data-device-mode="mobile"] #btn-screenshot,
+html[data-device-mode="mobile"] #btn-usage-guide,
+html[data-device-mode="mobile"] #btn-fullscreen,
+html[data-device-mode="mobile"] #btn-print-report,
+body.device-mobile #btn-auto-rotate,
+body.device-mobile #btn-reset-camera,
+body.device-mobile #btn-iso-view,
+body.device-mobile #btn-top-view,
+body.device-mobile #btn-front-view,
+body.device-mobile #btn-toggle-grid,
+body.device-mobile #btn-toggle-labels,
+body.device-mobile #btn-toggle-timeline,
+body.device-mobile #btn-screenshot,
+body.device-mobile #btn-usage-guide,
+body.device-mobile #btn-fullscreen,
+body.device-mobile #btn-print-report {
+    display: none !important;
+}
+
+html[data-device-mode="mobile"] .upload-card,
+body.device-mobile .upload-card {
+    position: fixed !important;
+    top: 52px !important;
+    left: 8px !important;
+    right: 8px !important;
+    width: auto !important;
+    max-width: none !important;
+    border-radius: 14px !important;
+    z-index: 50 !important;
+}
+
+html[data-device-mode="mobile"] .menu-drawer,
+body.device-mobile .menu-drawer {
+    position: fixed !important;
+    top: 48px !important;
+    bottom: 58px !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    border-radius: 18px 18px 0 0 !important;
+    z-index: 58 !important;
+}
+
+html[data-device-mode="mobile"] #chart-panel,
+body.device-mobile #chart-panel {
+    position: fixed !important;
+    left: 8px !important;
+    right: 8px !important;
+    width: auto !important;
+    bottom: 60px !important;
+    max-height: 52dvh !important;
+    padding: 10px !important;
+    border-radius: 16px !important;
+    z-index: 55 !important;
+}
+
+html[data-device-mode="mobile"] #chart-panel.maximized,
+body.device-mobile #chart-panel.maximized {
+    width: auto !important;
+    max-height: calc(100dvh - 120px - env(safe-area-inset-bottom, 0px)) !important;
+}
+
+html[data-device-mode="mobile"] .time-player-panel,
+body.device-mobile .time-player-panel {
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+    width: calc(100vw - 16px) !important;
+}
+
+/* ==============================================================================
+   5. 데스크탑/노트북 화면에서 휴대폰 프레임 시뮬레이터 (Phone Frame Simulator)
+   ============================================================================== */
+@media (min-width: 769px) {
+    html[data-device-mode="mobile"][data-phone-frame="true"] {
+        background: #090d16 radial-gradient(circle at 50% 20%, rgba(99, 102, 241, 0.22), transparent 75%) !important;
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center !important;
+        min-height: 100vh !important;
+        overflow: hidden !important;
+    }
+
+    html[data-device-mode="mobile"][data-phone-frame="true"] body {
+        width: 412px !important;
+        height: 860px !important;
+        max-height: 94vh !important;
+        margin: auto !important;
+        position: relative !important;
+        overflow: hidden !important;
+        border-radius: 44px !important;
+        border: 11px solid #1e293b !important;
+        box-shadow: 0 25px 80px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(99, 102, 241, 0.4) !important;
+        background: #0f172a !important;
+    }
+
+    /* 시뮬레이터 상단 노치/다이나믹 아일랜드 데코 */
+    html[data-device-mode="mobile"][data-phone-frame="true"] body::before {
+        content: '';
+        position: absolute;
+        top: 6px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 100px;
+        height: 18px;
+        background: #020617;
+        border-radius: 20px;
+        z-index: 100;
+        pointer-events: none;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+    }
+}
