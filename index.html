@@ -103,7 +103,7 @@
                     <span class="mode-name">휴대폰</span>
                 </button>
             </div>
-            <button type="button" id="btn-toggle-phone-frame" class="btn-phone-frame-toggle" title="아이폰/갤럭시 형태의 스마트폰 프레임으로 미리보기합니다">📱 스마트폰 프레임</button>
+            
 
             <!-- 3D 시각화 형태 즉시 전환 셀렉터 -->
             <div class="topbar-style-wrap" title="3D 시각화 형태 즉시 전환 (막대, 원기둥, 파이, 도넛, 피라미드, 라인 등)">
@@ -1082,5 +1082,14 @@
     <script type="module" src="js/main.js"></script>
     <script src="js/theme-toggle.js"></script>
     <script src="js/patchNotes.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js')
+      .then(reg => console.log('ServiceWorker registered', reg))
+      .catch(err => console.error('ServiceWorker registration failed', err));
+  });
+}
+</script>
 </body>
 </html>
