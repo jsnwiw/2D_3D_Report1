@@ -16,6 +16,10 @@ body[data-device-mode="desktop"] .demo-device { width:1440px; height:900px; }
   }
 }
 /* dev‑mode 전용 UI */
+.device-mode-switch-group {display:none;}
+body.dev-mode .device-mode-switch-group {
+  display:flex; margin:10px auto; justify-content:center; gap:8px;
+}
 body.dev-mode .device-mode-switch-group {
   display:flex; margin:10px auto; justify-content:center; gap:8px;
 }
