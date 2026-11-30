@@ -4,6 +4,7 @@
   "description": "AI Report Studio with automated patch note management",
   "main": "index.html",
   "scripts": {
+    "postinstall": "npx playwright install",
     "add-patch": "node scripts/add_patch_note.js",
     "sync-projects": "node scripts/sync_github_projects.js",
     "test": "playwright test"
