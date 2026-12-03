@@ -20,7 +20,6 @@
 ## 🌐 Quick Links & Demo
 - 🔗 **노션 통합 포트폴리오 허브:** [https://app.notion.com/p/42383340231e8094972df457ecb7b0f6](https://app.notion.com/p/42383340231e8094972df457ecb7b0f6)
 - 🚀 **일반 분석 대시보드:** [https://jsnwiw.github.io/2D_3D_Report1/](https://jsnwiw.github.io/2D_3D_Report1/)
-- 🎙️ **3D ➔ 2D 라이브 시연 쇼케이스 (음성 지원):** [https://jsnwiw.github.io/2D_3D_Report1/demo.html](https://jsnwiw.github.io/2D_3D_Report1/demo.html)
 - 📱 **모바일 & PWA 지원:** 모바일 홈 화면 설치 및 Service Worker 오프라인 캐싱 지원
 
 ---
@@ -94,7 +93,6 @@ graph TD
 ```text
 2D_3D_Report1/
 ├── index.html                  # 메인 엔트리포인트 (데스크톱/모바일 통합)
-├── combined.html               # 모바일/데스크톱 반응형 뷰포트
 ├── desktop/                    # 데스크톱 전용 뷰 레이아웃
 ├── mobile/                     # 모바일 전용 뷰 레이아웃
 ├── js/

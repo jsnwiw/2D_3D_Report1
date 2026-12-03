@@ -17,7 +17,7 @@ const ASSETS_TO_CACHE = [
   './',                  // 루트 경로
   './index.html',        // 메인 HTML 마크업
   './style.css',         // 대시보드 및 3D UI 스타일시트
-  './main.js',           // Three.js 엔진, 데이터 분석, UI 상호작용 메인 스크립트
+  './js/main.js',        // Three.js 엔진, 데이터 분석, UI 상호작용 메인 스크립트
   './lowspec.js',        // 저사양 기기 감지 및 최적화 스크립트
   './models/lowres/model_low.glb', // 저사양 3D 막대 경량 GLB 모델
   './models/lowres/node_low.glb',  // 저사양 3D 노드 경량 GLB 모델

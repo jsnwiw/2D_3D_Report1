@@ -4,14 +4,8 @@
  * ==============================================================================
  */
 import { $, appState } from './state.js';
-import { fmt, statRow, getDynamicRecommendations } from './analytics.js';
+import { statRow, getDynamicRecommendations } from './analytics.js';
 import { getThemeColor } from './renderer3d.js';
-
-export const COLORS = [
-    'rgba(79, 70, 229, 0.85)', 'rgba(236, 72, 153, 0.85)', 'rgba(16, 185, 129, 0.85)',
-    'rgba(245, 158, 11, 0.85)', 'rgba(124, 58, 237, 0.85)', 'rgba(14, 165, 233, 0.85)',
-    'rgba(239, 68, 68, 0.85)', 'rgba(34, 197, 94, 0.85)', 'rgba(168, 85, 247, 0.85)'
-];
 
 let dataTableClickHandlerBound = false;
 

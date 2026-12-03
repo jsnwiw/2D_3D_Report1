@@ -14,7 +14,6 @@ import { showDetailCard } from './chart2d.js';
 let extraVisuals = [];
 let selectedObject = null;
 let hoveredObject = null;
-let originalColor = null;
 let cameraAnim = null;
 let pointLight = null;
 
@@ -129,15 +128,6 @@ export async function initThreeScene() {
         setLowSpecMode(true, '2d-only', { initial: true });
         return;
     }
-    // Detect low‑spec device early and enable lightweight mode
-    // Simple heuristic: few logical processors or low GPU tier
-    // Low‑spec auto‑detect disabled for debugging – always use full 3D mode
-    const isLowSpecDevice = () => false;
-    // Previously automatic low‑spec activation removed
-    // if (isLowSpecDevice()) {
-    //     setLowSpecMode(true, '3d-lite', { manual: true, initial: true });
-    //     console.log('[LowSpec] Device detected as low‑spec – activating 3d‑lite mode');
-    // }
     const container = $('canvas-container');
     if (!container) return;
 
