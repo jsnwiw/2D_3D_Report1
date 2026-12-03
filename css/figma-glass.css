@@ -1143,6 +1143,56 @@ html[data-theme="light"] .report-btn-generate {
   box-shadow: 0 4px 14px rgba(236, 72, 153, 0.3) !important;
 }
 
+/* 상세 작성 옵션 패널 (라이트 모드) */
+html[data-theme="light"] .ai-toolbar-detail-panel {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+html[data-theme="light"] .ai-detail-label {
+  color: #334155 !important;
+}
+
+html[data-theme="light"] .ai-custom-focus-input {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+html[data-theme="light"] .ai-custom-focus-input:focus {
+  background: #ffffff !important;
+  border-color: #4f46e5 !important;
+}
+
+html[data-theme="light"] .ai-focus-preset-btn {
+  background: #eef2ff !important;
+  color: #3730a3 !important;
+  border: 1px solid #c7d2fe !important;
+}
+
+html[data-theme="light"] .ai-focus-preset-btn:hover {
+  background: #e0e7ff !important;
+  color: #1e1b4b !important;
+}
+
+html[data-theme="light"] .ai-chip-toggle {
+  background: #f1f5f9 !important;
+  color: #334155 !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+html[data-theme="light"] .ai-chip-toggle:has(input:checked) {
+  background: #e0e7ff !important;
+  color: #3730a3 !important;
+  border-color: #818cf8 !important;
+}
+
+html[data-theme="light"] .ai-detail-toggle-btn {
+  background: #ffffff !important;
+  color: #4338ca !important;
+  border: 1px solid #a5b4fc !important;
+}
+
 /* AI 실시간 추천 알림 바 */
 html[data-theme="light"] .ai-toolbar-recommend-row {
   background: #eef2ff !important;
@@ -2169,6 +2219,46 @@ html[data-theme="dark"] .report-btn-generate {
   color: #ffffff !important;
   border: 1px solid rgba(236, 72, 153, 0.5) !important;
   box-shadow: 0 4px 16px rgba(236, 72, 153, 0.4) !important;
+}
+
+/* 상세 작성 옵션 패널 (다크 모드) */
+html[data-theme="dark"] .ai-toolbar-detail-panel {
+  background: rgba(18, 10, 38, 0.85) !important;
+  border: 1px solid rgba(168, 85, 247, 0.35) !important;
+}
+
+html[data-theme="dark"] .ai-detail-label {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] .ai-custom-focus-input {
+  background: #1c113b !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(168, 85, 247, 0.4) !important;
+}
+
+html[data-theme="dark"] .ai-focus-preset-btn {
+  background: rgba(124, 58, 237, 0.22) !important;
+  color: #e9d5ff !important;
+  border: 1px solid rgba(168, 85, 247, 0.45) !important;
+}
+
+html[data-theme="dark"] .ai-chip-toggle {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #cbd5e1 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+
+html[data-theme="dark"] .ai-chip-toggle:has(input:checked) {
+  background: rgba(124, 58, 237, 0.3) !important;
+  color: #f3e8ff !important;
+  border-color: rgba(192, 132, 252, 0.55) !important;
+}
+
+html[data-theme="dark"] .ai-detail-toggle-btn {
+  background: rgba(124, 58, 237, 0.28) !important;
+  color: #e9d5ff !important;
+  border: 1px solid rgba(168, 85, 247, 0.5) !important;
 }
 
 html[data-theme="dark"] .ai-toolbar-recommend-row {

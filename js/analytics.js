@@ -136,11 +136,16 @@ export function renderAIInsights(analysis) {
 
     const yColName = appState.parsedData.headers[yIdx];
     const rows = appState.parsedData.rows;
-    const items = rows.map((r, i) => ({
-        label: String(r[xIdx] || `항목 #${i + 1}`),
-        value: parseFloat(r[yIdx]) || 0,
-        idx: i
-    })).filter(item => !isNaN(item.value));
+    const items = [];
+    rows.forEach((r, i) => {
+        const val = parseFloat(String(r[yIdx] ?? '').replace(/,/g, '').trim());
+        if (!Number.isFinite(val)) return;
+        items.push({
+            label: String(r[xIdx] || `항목 #${i + 1}`),
+            value: val,
+            idx: i
+        });
+    });
 
     if (items.length === 0) {
         box.innerHTML = '';
@@ -168,34 +173,77 @@ export function renderAIInsights(analysis) {
         null
     );
 
+    const top1 = items[count - 1];
+    const bottom1 = items[0];
+    const spreadRatio = bottom1.value > 0 && top1.value >= 0 ? `${(top1.value / bottom1.value).toFixed(1)}배` : fmt(top1.value - bottom1.value);
+    const aboveMeanCount = items.filter(d => d.value >= mean).length;
+    const aboveMeanPct = ((aboveMeanCount / count) * 100).toFixed(1);
+
     // 파레토 80/20 법칙
     const top20Count = Math.max(1, Math.round(count * 0.2));
     const top20Sum = items.slice(count - top20Count).reduce((acc, cur) => acc + cur.value, 0);
-    const top20Share = sum > 0 ? ((top20Sum / sum) * 100).toFixed(1) : 0;
+    const top20Share = sum > 0 ? ((top20Sum / sum) * 100).toFixed(1) : '0.0';
 
     // 변동계수 (CV)
     const variance = items.reduce((acc, item) => acc + Math.pow(item.value - mean, 2), 0) / count;
     const stddev = Math.sqrt(variance);
-    const cv = mean > 0 ? (stddev / mean) : 0;
+    const cv = Math.abs(mean) > 1e-9 ? (stddev / Math.abs(mean)) : 0;
+    const cvPct = (cv * 100).toFixed(1);
 
     let cvDesc = '항목 간 편차가 적당하며 안정적인 분포입니다.';
     if (cv < 0.3) cvDesc = '모든 항목이 고르게 평준화되어 차이가 적습니다.';
     else if (cv > 0.8) cvDesc = '항목 간 격차가 극심하여 상위 항목에 쏠려 있습니다.';
 
+    // 다변량 최상위 상관 지표 자동 탐색
+    let corrLine = '';
+    const otherNumCols = (analysis.numericCols || []).filter(ci => ci !== yIdx && ci !== xIdx);
+    if (otherNumCols.length > 0) {
+        let bestCorr = null;
+        for (const ci of otherNumCols) {
+            const pairs = rows
+                .map(r => [parseFloat(String(r[yIdx] ?? '').replace(/,/g, '')), parseFloat(String(r[ci] ?? '').replace(/,/g, ''))])
+                .filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
+            if (pairs.length < 3) continue;
+            const mx = pairs.reduce((s, p) => s + p[0], 0) / pairs.length;
+            const my = pairs.reduce((s, p) => s + p[1], 0) / pairs.length;
+            let num = 0, dx = 0, dy = 0;
+            for (const [a, b] of pairs) {
+                num += (a - mx) * (b - my);
+                dx += (a - mx) ** 2;
+                dy += (b - my) ** 2;
+            }
+            const rVal = (dx > 0 && dy > 0) ? (num / Math.sqrt(dx * dy)) : 0;
+            if (!bestCorr || Math.abs(rVal) > Math.abs(bestCorr.r)) {
+                bestCorr = { name: appState.parsedData.headers[ci], r: rVal };
+            }
+        }
+        if (bestCorr) {
+            const dir = bestCorr.r >= 0 ? '양(+)' : '음(-)';
+            corrLine = `
+        <div class="ai-insight-item">
+            🔗 <strong>핵심 연관 지표:</strong> [${bestCorr.name}]과 상관계수 <strong>r=${bestCorr.r.toFixed(2)}</strong> (${dir}의 상관, R²=${(bestCorr.r ** 2).toFixed(2)})를 보입니다.
+        </div>`;
+        }
+    }
+
     let html = `
     <div class="ai-insight-header">
         <div class="ai-insight-title">
-            <span>✨ AI 실시간 데이터 인사이트</span>
+            <span>✨ AI 실시간 심층 인사이트</span>
         </div>
-        <span class="ai-insight-badge">통계 분석 완료</span>
+        <span class="ai-insight-badge">자동 정밀 분석</span>
     </div>
     <div class="ai-insight-list">
         <div class="ai-insight-item highlight">
-            📌 <strong>지표 요약:</strong> [${yColName}] 총합 <strong>${fmt(sum)}</strong>, 평균 <strong>${fmt(Math.round(mean))}</strong> (중앙값 ${fmt(Math.round(median))})
+            📌 <strong>규모·분포 요약:</strong> [${yColName}] 총합 <strong>${fmt(sum)}</strong> · 평균 <strong>${fmt(Math.round(mean))}</strong> · 중앙값 <strong>${fmt(Math.round(median))}</strong> (Q1 ${fmt(Math.round(q1))} ~ Q3 ${fmt(Math.round(q3))})
         </div>
         <div class="ai-insight-item">
-            📊 <strong>파레토 집중도:</strong> 상위 <strong>${top20Count}개(${Math.round(top20Count/count*100)}%)</strong> 항목이 전체의 <strong>${top20Share}%</strong>를 차지하고 있습니다. (${cvDesc})
+            🏆 <strong>상·하위 격차:</strong> 1위 <strong>[${top1.label}]</strong>(${fmt(top1.value)}) vs 최하위 <strong>[${bottom1.label}]</strong>(${fmt(bottom1.value)}) → 격차 <strong>${spreadRatio}</strong> · 평균 이상 <strong>${aboveMeanCount}건(${aboveMeanPct}%)</strong>
         </div>
+        <div class="ai-insight-item">
+            📊 <strong>파레토 & 변동성:</strong> 상위 <strong>${top20Count}개(${Math.round(top20Count/count*100)}%)</strong>가 <strong>${top20Share}%</strong> 점유 · 변동계수(CV) <strong>${cvPct}%</strong> (${cvDesc})
+        </div>
+        ${corrLine}
     `;
 
     if (outliers.length > 0) {
