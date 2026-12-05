@@ -23,6 +23,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Auto-sync patch notes from git commits
+        run: node scripts/auto_patch_note.js --sync
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site

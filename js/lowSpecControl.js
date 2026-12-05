@@ -24,14 +24,22 @@
     if (app) {
       app.lowSpecMode = enabled;
       app.lowSpecType = type;
-      app.lowSpecManualOverride = true; // 사용자가 직접 전환했음을 기록
+      if (options.manual) {
+        app.lowSpecManualOverride = true;
+        app.lowSpecAutoTriggered = false;
+      } else if (options.autoTriggered) {
+        app.lowSpecAutoTriggered = enabled;
+      }
     }
 
-    // 로컬스토리지에 영구 저장
-    try {
-      localStorage.setItem('lowSpecMode', enabled ? 'true' : 'false');
-      localStorage.setItem('lowSpecType', type);
-    } catch (_) {}
+    // 수동 전환 시에만 로컬스토리지에 수동 고정 저장
+    if (options.manual) {
+      try {
+        localStorage.setItem('lowSpecManual', 'true');
+        localStorage.setItem('lowSpecMode', enabled ? 'true' : 'false');
+        localStorage.setItem('lowSpecType', type);
+      } catch (_) {}
+    }
 
     // UI 전환 (2D 전용일 때만 3D 캔버스를 숨기고 2D 차트 표시)
     if (type === '2d-only') {

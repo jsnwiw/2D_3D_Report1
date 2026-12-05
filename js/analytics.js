@@ -21,6 +21,90 @@ export function statRow(label, value) {
 }
 
 /**
+ * 수치 배열에 대한 요약 통계 및 IQR/Z-Score 기반 이상치 판별기 생성
+ */
+export function computeSeriesStats(values) {
+    const nums = (values || []).map(v => Number(v)).filter(v => Number.isFinite(v));
+    if (nums.length === 0) {
+        return {
+            count: 0, sum: 0, mean: 0, median: 0, stddev: 0,
+            q1: 0, q3: 0, iqr: 0, upperLimit: Infinity, lowerLimit: -Infinity,
+            min: 0, max: 0, isOutlier: () => false, getOutlierType: () => null
+        };
+    }
+
+    const count = nums.length;
+    const sum = nums.reduce((a, b) => a + b, 0);
+    const mean = sum / count;
+    const sorted = [...nums].sort((a, b) => a - b);
+    const min = sorted[0];
+    const max = sorted[count - 1];
+    const median = count % 2 === 0
+        ? (sorted[count / 2 - 1] + sorted[count / 2]) / 2
+        : sorted[Math.floor(count / 2)];
+    const q1 = sorted[Math.floor(count * 0.25)];
+    const q3 = sorted[Math.floor(count * 0.75)];
+    const rawIqr = q3 - q1;
+    const variance = nums.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / count;
+    const stddev = Math.sqrt(variance);
+
+    const useIqr = rawIqr > 1e-9;
+    const iqr = rawIqr;
+    const upperLimit = useIqr ? q3 + 1.5 * rawIqr : (stddev > 1e-9 ? mean + 2.0 * stddev : Infinity);
+    const lowerLimit = useIqr ? q1 - 1.5 * rawIqr : (stddev > 1e-9 ? mean - 2.0 * stddev : -Infinity);
+
+    const getOutlierType = (v) => {
+        if (!Number.isFinite(v) || count < 4) return null;
+        if (v > upperLimit) return 'high';
+        if (v < lowerLimit) return 'low';
+        return null;
+    };
+
+    return {
+        count, sum, mean, median, stddev, q1, q3, iqr,
+        upperLimit, lowerLimit, min, max,
+        isOutlier: (v) => getOutlierType(v) !== null,
+        getOutlierType
+    };
+}
+
+/**
+ * 3D/2D 공용 기준 평면(평균/중앙값/목표) 설정 및 값 반환
+ */
+export function getActiveThresholdInfo(valuesOrStats) {
+    const stats = Array.isArray(valuesOrStats) ? computeSeriesStats(valuesOrStats) : valuesOrStats;
+    const toggleEl = $('toggle-threshold-plane');
+    const modeEl = $('threshold-mode');
+    const targetEl = $('threshold-target-value');
+
+    const enabled = toggleEl ? toggleEl.checked : appState.showThresholdPlane !== false;
+    const mode = modeEl ? modeEl.value : (appState.thresholdMode || 'mean');
+    const rawTarget = targetEl && targetEl.value !== ''
+        ? parseFloat(targetEl.value)
+        : appState.thresholdTargetValue;
+
+    if (!stats || !stats.count) {
+        return { enabled: false, mode, value: 0, label: '평균선', colorHex: 0x10b981, cssColor: '#10b981' };
+    }
+
+    if (mode === 'median') {
+        return { enabled, mode: 'median', value: stats.median, label: '중앙값선', colorHex: 0x6366f1, cssColor: '#6366f1' };
+    }
+    if (mode === 'target' && Number.isFinite(rawTarget)) {
+        return { enabled, mode: 'target', value: rawTarget, label: '목표선', colorHex: 0xf59e0b, cssColor: '#f59e0b' };
+    }
+    return { enabled, mode: 'mean', value: stats.mean, label: '평균선', colorHex: 0x10b981, cssColor: '#10b981' };
+}
+
+/**
+ * 3D/2D 이상치 강조 활성화 여부 확인
+ */
+export function isOutlierHighlightEnabled() {
+    const el = $('toggle-outlier-highlight');
+    return el ? el.checked : appState.highlightOutliers3D !== false;
+}
+
+/**
  * 데이터셋 기술통계 및 컬럼 속성 분류
  */
 export function analyzeData(data) {
@@ -152,22 +236,11 @@ export function renderAIInsights(analysis) {
         return;
     }
 
-    const sum = items.reduce((total, item) => total + item.value, 0);
+    const seriesStats = computeSeriesStats(items.map(d => d.value));
+    const { sum, count, mean, median, q1, q3, stddev } = seriesStats;
     items.sort((a, b) => a.value - b.value);
-    const count = items.length;
-    const mean = sum / count;
-    const median = count % 2 === 0
-        ? (items[count / 2 - 1].value + items[count / 2].value) / 2
-        : items[Math.floor(count / 2)].value;
 
-    // IQR 기반 이상치 탐지
-    const q1 = items[Math.floor(count * 0.25)].value;
-    const q3 = items[Math.floor(count * 0.75)].value;
-    const iqr = Math.max(q3 - q1, 0.0001);
-    const upperLimit = q3 + 1.5 * iqr;
-    const lowerLimit = q1 - 1.5 * iqr;
-
-    const outliers = items.filter(d => d.value > upperLimit || d.value < lowerLimit);
+    const outliers = items.filter(d => seriesStats.isOutlier(d.value));
     const topOutlier = outliers.reduce(
         (top, item) => !top || item.value > top.value ? item : top,
         null
@@ -185,8 +258,6 @@ export function renderAIInsights(analysis) {
     const top20Share = sum > 0 ? ((top20Sum / sum) * 100).toFixed(1) : '0.0';
 
     // 변동계수 (CV)
-    const variance = items.reduce((acc, item) => acc + Math.pow(item.value - mean, 2), 0) / count;
-    const stddev = Math.sqrt(variance);
     const cv = Math.abs(mean) > 1e-9 ? (stddev / Math.abs(mean)) : 0;
     const cvPct = (cv * 100).toFixed(1);
 
@@ -269,10 +340,22 @@ export function renderAIInsights(analysis) {
 
     $('btn-highlight-outliers')?.addEventListener('click', () => {
         if (!outliers.length) return;
-        const target = appState.dataObjects[topOutlier.idx];
+        const outlierToggle = $('toggle-outlier-highlight');
+        if (outlierToggle && !outlierToggle.checked) {
+            outlierToggle.checked = true;
+            appState.highlightOutliers3D = true;
+            if (window.__applyVisualization) window.__applyVisualization();
+        }
+        const matchedIdx = appState.dataObjects.findIndex(obj =>
+            obj?.userData?.name === topOutlier.label && Number(obj?.userData?.value) === topOutlier.value
+        );
+        const idxToUse = matchedIdx !== -1 ? matchedIdx : topOutlier.idx;
+        const target = appState.dataObjects[idxToUse];
         if (target && window.__selectObject) {
-            window.__selectObject(target, topOutlier.idx);
+            window.__selectObject(target, idxToUse);
             showToast(`🎯 이상치 <strong>[${topOutlier.label}]</strong>에 카메라를 집중했습니다!`);
+        } else {
+            showToast(`⚠️ [${topOutlier.label}] 항목이 현재 필터 범위 밖에 있습니다. 필터를 초기화하면 3D에서 바로 확인할 수 있습니다.`);
         }
     });
 }

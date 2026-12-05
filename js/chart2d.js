@@ -4,8 +4,67 @@
  * ==============================================================================
  */
 import { $, appState } from './state.js';
-import { statRow, getDynamicRecommendations } from './analytics.js';
+import {
+    statRow,
+    getDynamicRecommendations,
+    computeSeriesStats,
+    getActiveThresholdInfo,
+    isOutlierHighlightEnabled,
+    fmt
+} from './analytics.js';
 import { getThemeColor } from './renderer3d.js';
+
+function createThreshold2DPlugin(thresholdInfo, chartType) {
+    return {
+        id: 'thresholdReferenceLine',
+        afterDatasetsDraw(chart) {
+            if (!thresholdInfo?.enabled || !Number.isFinite(thresholdInfo.value)) return;
+            if (!['bar', 'horizontalBar', 'line'].includes(chartType)) return;
+            const { ctx, chartArea, scales } = chart;
+            if (!chartArea) return;
+
+            const isHorizontal = chartType === 'horizontalBar';
+            const scale = isHorizontal ? scales.x : scales.y;
+            if (!scale) return;
+
+            const pos = scale.getPixelForValue(thresholdInfo.value);
+            if (!Number.isFinite(pos)) return;
+            if (isHorizontal && (pos < chartArea.left || pos > chartArea.right)) return;
+            if (!isHorizontal && (pos < chartArea.top || pos > chartArea.bottom)) return;
+
+            ctx.save();
+            ctx.strokeStyle = thresholdInfo.cssColor || '#10b981';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            if (isHorizontal) {
+                ctx.moveTo(pos, chartArea.top);
+                ctx.lineTo(pos, chartArea.bottom);
+            } else {
+                ctx.moveTo(chartArea.left, pos);
+                ctx.lineTo(chartArea.right, pos);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const labelText = `${thresholdInfo.label}: ${fmt(thresholdInfo.value)}`;
+            ctx.font = "700 10px 'Pretendard', -apple-system, sans-serif";
+            const textW = ctx.measureText(labelText).width + 10;
+            const badgeX = isHorizontal
+                ? Math.min(chartArea.right - textW - 4, pos + 4)
+                : chartArea.right - textW - 4;
+            const badgeY = isHorizontal
+                ? chartArea.top + 4
+                : Math.max(chartArea.top + 4, pos - 20);
+
+            ctx.fillStyle = thresholdInfo.cssColor || '#10b981';
+            ctx.fillRect(badgeX, badgeY, textW, 16);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(labelText, badgeX + 5, badgeY + 11.5);
+            ctx.restore();
+        }
+    };
+}
 
 let dataTableClickHandlerBound = false;
 
@@ -127,9 +186,13 @@ export function render2DChart() {
     } else {
         const actualType = chartType === 'horizontalBar' ? 'bar' : chartType;
         const isPie = ['pie', 'doughnut', 'polarArea'].includes(chartType);
+        const seriesStats = computeSeriesStats(values);
+        const thresholdInfo = getActiveThresholdInfo(seriesStats);
+        const outlierEnabled = isOutlierHighlightEnabled();
 
         let bgFill = isPie ? themePalette : primaryThemeColor;
         let lineBorderColor = isPie ? themePalette : primaryThemeColor;
+        let borderWidthVal = chartType === 'line' ? 3 : 2;
         if (chartType === 'line' && ctx) {
             const grad = ctx.createLinearGradient(0, 0, 0, 300);
             grad.addColorStop(0, 'rgba(192, 132, 252, 0.45)');
@@ -137,19 +200,43 @@ export function render2DChart() {
             grad.addColorStop(1, 'rgba(13, 8, 30, 0.0)');
             bgFill = grad;
             lineBorderColor = '#c084fc';
+        } else if (!isPie && outlierEnabled && (chartType === 'bar' || chartType === 'horizontalBar')) {
+            bgFill = values.map((v, i) => {
+                const oType = seriesStats.getOutlierType(v);
+                if (oType === 'high') return 'rgba(220, 38, 38, 0.85)';
+                if (oType === 'low') return 'rgba(217, 119, 6, 0.85)';
+                return themePalette[i] || primaryThemeColor;
+            });
+            lineBorderColor = values.map((v, i) => {
+                const oType = seriesStats.getOutlierType(v);
+                if (oType === 'high') return '#991b1b';
+                if (oType === 'low') return '#92400e';
+                return themePalette[i] || primaryThemeColor;
+            });
         }
+
+        const pointBgColors = chartType === 'line'
+            ? values.map(v => {
+                if (!outlierEnabled) return '#c084fc';
+                const oType = seriesStats.getOutlierType(v);
+                return oType === 'high' ? '#ef4444' : (oType === 'low' ? '#f59e0b' : '#c084fc');
+            })
+            : undefined;
+        const pointRadii = chartType === 'line'
+            ? values.map(v => (outlierEnabled && seriesStats.isOutlier(v)) ? 7 : 5)
+            : undefined;
 
         const ds = {
             label: appState.parsedData.headers[yIdx],
             data: values,
             backgroundColor: bgFill,
             borderColor: lineBorderColor,
-            borderWidth: chartType === 'line' ? 3 : 2,
+            borderWidth: borderWidthVal,
             fill: chartType === 'line' ? 'origin' : undefined,
             tension: chartType === 'line' ? 0.45 : undefined,
-            pointRadius: chartType === 'line' ? 5 : undefined,
-            pointHoverRadius: chartType === 'line' ? 8 : undefined,
-            pointBackgroundColor: chartType === 'line' ? '#c084fc' : undefined,
+            pointRadius: pointRadii,
+            pointHoverRadius: chartType === 'line' ? 9 : undefined,
+            pointBackgroundColor: pointBgColors,
             pointBorderColor: chartType === 'line' ? '#ffffff' : undefined,
             pointBorderWidth: chartType === 'line' ? 2 : undefined,
             borderRadius: chartType === 'bar' || chartType === 'horizontalBar' ? 8 : undefined,
@@ -157,7 +244,8 @@ export function render2DChart() {
         const cfg = {
             type: actualType,
             data: { labels, datasets: [ds] },
-            options: chartOptions(chartType, appState.parsedData.headers[xIdx], appState.parsedData.headers[yIdx])
+            options: chartOptions(chartType, appState.parsedData.headers[xIdx], appState.parsedData.headers[yIdx]),
+            plugins: [createThreshold2DPlugin(thresholdInfo, chartType)]
         };
         if (chartType === 'horizontalBar') cfg.options.indexAxis = 'y';
         appState.chart2d = new Chart(ctx, cfg);

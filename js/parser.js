@@ -159,3 +159,53 @@ export function loadAndParseFile(file, onSuccess) {
 
     reader.readAsArrayBuffer(file);
 }
+
+/**
+ * 2차원 배열 데이터를 RFC-4180 호환 CSV 문자열(UTF-8 BOM 제외 본문)로 직렬화
+ */
+export function serializeCSV(headers, rows) {
+    const escapeCell = (cell) => {
+        const str = cell === null || cell === undefined ? '' : String(cell);
+        if (/[",\r\n]/.test(str)) {
+            return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+    };
+    const lines = [headers.map(escapeCell).join(',')];
+    for (const row of rows) {
+        lines.push(row.map(escapeCell).join(','));
+    }
+    return lines.join('\r\n');
+}
+
+/**
+ * 필터링/정렬된 현재 데이터셋을 UTF-8 BOM 포함 CSV 파일로 다운로드
+ */
+export function exportFilteredCSV(headers, rows, baseFilename = 'data') {
+    if (!headers?.length || !rows?.length) {
+        showToast('⚠️ 내보낼 필터링된 데이터가 없습니다.');
+        return false;
+    }
+
+    const csvBody = serializeCSV(headers, rows);
+    const blob = new Blob(['\uFEFF' + csvBody], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const safeBase = String(baseFilename || 'data')
+        .replace(/\.[^/.]+$/, '')
+        .replace(/[^\w가-힣-]+/g, '_')
+        .replace(/^_+|_+$/g, '') || 'data';
+    const now = new Date();
+    const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${safeBase}_filtered_${stamp}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    showToast(`📥 <strong>필터 데이터 CSV 저장 완료!</strong> (총 ${rows.length.toLocaleString()}행)`);
+    return true;
+}

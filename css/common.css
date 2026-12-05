@@ -2956,3 +2956,137 @@ body.upload-collapsed #chart-panel {
     color: #fff;
     box-shadow: 0 0 10px rgba(99, 102, 241, 0.3);
 }
+
+/* ==============================================================================
+   3D 기준 평면, 이상치 라벨 & CSV 내보내기 컨트롤 스타일
+   ============================================================================== */
+.label-3d.label-3d-outlier {
+    border-color: rgba(239, 68, 68, 0.85) !important;
+    background: rgba(254, 242, 242, 0.96) !important;
+    color: #991b1b !important;
+    font-weight: 800;
+    box-shadow: 0 3px 12px rgba(239, 68, 68, 0.28);
+}
+html[data-theme="dark"] .label-3d.label-3d-outlier {
+    background: rgba(127, 29, 29, 0.94) !important;
+    color: #fecaca !important;
+    border-color: rgba(248, 113, 113, 0.9) !important;
+}
+.label-3d.label-3d-threshold {
+    font-weight: 800;
+    border-width: 1.5px;
+    background: rgba(236, 253, 245, 0.96) !important;
+    color: #065f46 !important;
+    box-shadow: 0 3px 12px rgba(16, 185, 129, 0.25);
+}
+html[data-theme="dark"] .label-3d.label-3d-threshold {
+    background: rgba(6, 78, 59, 0.94) !important;
+    color: #a7f3d0 !important;
+}
+
+.threshold-control-box {
+    background: rgba(99, 102, 241, 0.08);
+    border: 1px solid rgba(99, 102, 241, 0.25);
+    border-radius: 8px;
+    padding: 9px 10px;
+}
+.threshold-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.threshold-check-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    margin: 0 !important;
+}
+.threshold-check-label input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: #10b981;
+    cursor: pointer;
+}
+.threshold-mode-select {
+    width: auto !important;
+    min-width: 130px;
+    padding: 4px 8px !important;
+    font-size: 11.5px !important;
+    font-weight: 600;
+}
+.threshold-target-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 7px;
+}
+.threshold-target-row label {
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    margin: 0 !important;
+}
+.threshold-target-row input {
+    flex: 1;
+    min-width: 0;
+}
+.threshold-summary-badge {
+    margin-top: 7px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    color: #047857;
+}
+html[data-theme="dark"] .threshold-summary-badge {
+    background: rgba(16, 185, 129, 0.14);
+    color: #6ee7b7;
+}
+
+.btn-export-csv {
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(6, 182, 212, 0.14));
+    color: #047857;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.btn-export-csv:hover {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(6, 182, 212, 0.24));
+    border-color: #10b981;
+}
+html[data-theme="dark"] .btn-export-csv {
+    color: #6ee7b7;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(6, 182, 212, 0.18));
+}
+.data-table-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.data-table-header-row h4 {
+    margin: 0;
+}
+.btn-export-table-csv {
+    padding: 4px 10px !important;
+    font-size: 11px !important;
+    font-weight: 700;
+    color: #059669 !important;
+    border-color: rgba(16, 185, 129, 0.45) !important;
+}
+html[data-theme="dark"] .btn-export-table-csv {
+    color: #6ee7b7 !important;
+}

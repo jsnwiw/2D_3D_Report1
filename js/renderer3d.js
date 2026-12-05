@@ -8,7 +8,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import WebGPURenderer from 'three/addons/renderers/webgpu/WebGPURenderer.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { $, appState, showToast } from './state.js';
-import { inferBest3DStyle, inferBestColorTheme } from './analytics.js';
+import {
+    inferBest3DStyle,
+    inferBestColorTheme,
+    computeSeriesStats,
+    getActiveThresholdInfo,
+    isOutlierHighlightEnabled,
+    fmt
+} from './analytics.js';
 import { showDetailCard } from './chart2d.js';
 
 let extraVisuals = [];
@@ -24,6 +31,7 @@ let lowResLoadPromise = null;
 let sceneInitTime = performance.now();
 let lowFpsStreak = 0;
 let severeLowFpsStreak = 0;
+let highFpsStreak = 0;
 
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
@@ -291,12 +299,24 @@ export async function initThreeScene() {
     handleAdaptiveResize();
     sceneInitTime = performance.now();
 
-    // 기기 사양 기반 초기 저사양/일반 모드 자동 적용 (고사양: 일반, 저사양: 3d-lite)
+    // 기기 사양 기반 초기 저사양/일반 모드 자동 적용 (기본: 일반 3D, 저사양 하드웨어만 3D-lite)
     if (window.__getInitialLowSpecState) {
         const initLowSpec = window.__getInitialLowSpecState();
         appState.autoAdaptLowSpec = initLowSpec.autoAdapt;
+        appState.hardwareLowSpec = Boolean(initLowSpec.hardwareLowSpec);
+        appState.hardwareReason = initLowSpec.hardwareReason || appState.hardwareReason;
+        appState.lowSpecManualOverride = Boolean(initLowSpec.manual);
+        appState.lowSpecAutoTriggered = !initLowSpec.manual && Boolean(initLowSpec.enabled);
+        const autoAdaptToggle = $('menu-autoadapt-toggle');
+        if (autoAdaptToggle) autoAdaptToggle.checked = appState.autoAdaptLowSpec;
         if (initLowSpec.enabled) {
-            setLowSpecMode(true, initLowSpec.type, { initial: true });
+            setLowSpecMode(true, initLowSpec.type, {
+                initial: true,
+                manual: initLowSpec.manual,
+                autoTriggered: !initLowSpec.manual
+            });
+        } else {
+            updateLowSpecDeviceBadge();
         }
     }
 
@@ -393,6 +413,7 @@ export function clearScene() {
         if (obj.material) obj.material.dispose();
     });
     extraVisuals = [];
+    appState.outlierHalos = [];
 
     appState.domLabels.forEach(l => l.el.remove());
     appState.domLabels = [];
@@ -544,7 +565,142 @@ export function render3DVisualization(labels, values) {
         renderColumns(labels, values, maxVal, minVal, maxH, style);
     }
 
+    applyOutliersAndThresholdPlane(values, maxVal, maxH, style);
     fitCameraToObjectBounds(count, style);
+}
+
+/**
+ * 3D 이상치(Anomaly) 발광/링 하이라이트 및 평균·목표 기준 평면 렌더링
+ */
+function applyOutliersAndThresholdPlane(values, maxVal, maxH, style) {
+    if (!appState.scene || !appState.dataObjects.length) return;
+
+    const seriesStats = computeSeriesStats(values);
+    const outlierEnabled = isOutlierHighlightEnabled();
+    const isPie = style === 'pie' || style === 'donut';
+    const isNodeStyle = style === 'scatter' || style === 'line' || style === 'area' || style === 'surface';
+    let outlierCount = 0;
+
+    appState.dataObjects.forEach((mesh) => {
+        const val = Number(mesh.userData?.value);
+        const oType = outlierEnabled ? seriesStats.getOutlierType(val) : null;
+        if (oType) {
+            outlierCount++;
+            const emissiveHex = oType === 'high' ? 0xdc2626 : 0xd97706;
+            mesh.userData.isOutlier = true;
+            mesh.userData.outlierType = oType;
+            mesh.userData.baseEmissiveHex = emissiveHex;
+            if (mesh.material?.emissive) {
+                mesh.material.emissive.setHex(emissiveHex);
+                if (mesh.material.emissiveIntensity !== undefined) {
+                    mesh.material.emissiveIntensity = 0.55;
+                }
+            }
+
+            const labelEntry = appState.domLabels.find(l => l.mesh === mesh);
+            if (labelEntry?.el) {
+                labelEntry.el.classList.add('label-3d-outlier');
+                labelEntry.el.dataset.outlierType = oType;
+                if (!labelEntry.el.textContent.startsWith('🚨')) {
+                    labelEntry.el.textContent = `🚨 ${labelEntry.el.textContent}`;
+                }
+            }
+
+            if (!appState.lowSpecMode && !isPie) {
+                const haloGeo = new THREE.RingGeometry(0.56, 0.74, 24);
+                haloGeo.rotateX(-Math.PI / 2);
+                const haloMat = new THREE.MeshBasicMaterial({
+                    color: emissiveHex,
+                    transparent: true,
+                    opacity: 0.75,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                });
+                const halo = new THREE.Mesh(haloGeo, haloMat);
+                const haloY = isNodeStyle ? mesh.position.y : 0.05;
+                halo.position.set(mesh.position.x, haloY, mesh.position.z);
+                appState.scene.add(halo);
+                extraVisuals.push(halo);
+                appState.outlierHalos.push(halo);
+            }
+        } else {
+            mesh.userData.isOutlier = false;
+            mesh.userData.outlierType = null;
+            mesh.userData.baseEmissiveHex = 0x000000;
+        }
+    });
+
+    // 3D 기준 평면 (파이/도넛 제외)
+    const thresholdInfo = getActiveThresholdInfo(seriesStats);
+    const badgeEl = $('threshold-summary-badge');
+
+    if (!isPie && thresholdInfo.enabled && Number.isFinite(thresholdInfo.value)) {
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        appState.dataObjects.forEach((obj) => {
+            if (obj.position.x < minX) minX = obj.position.x;
+            if (obj.position.x > maxX) maxX = obj.position.x;
+            if (obj.position.z < minZ) minZ = obj.position.z;
+            if (obj.position.z > maxZ) maxZ = obj.position.z;
+        });
+
+        const spanX = Math.max(8, (maxX - minX) + 3.2);
+        const spanZ = Math.max(5, (maxZ - minZ) + 3.2);
+        const cx = (minX + maxX) / 2;
+        const cz = (minZ + maxZ) / 2;
+        const planeY = Math.max(0.08, Math.min(maxH * 1.35, (thresholdInfo.value / maxVal) * maxH));
+
+        const planeGeo = new THREE.PlaneGeometry(spanX, spanZ);
+        planeGeo.rotateX(-Math.PI / 2);
+        const planeMat = new THREE.MeshBasicMaterial({
+            color: thresholdInfo.colorHex,
+            transparent: true,
+            opacity: appState.lowSpecMode ? 0.12 : 0.16,
+            side: THREE.DoubleSide,
+            depthWrite: false
+        });
+        const planeMesh = new THREE.Mesh(planeGeo, planeMat);
+        planeMesh.position.set(cx, planeY, cz);
+        appState.scene.add(planeMesh);
+        extraVisuals.push(planeMesh);
+
+        const edgeGeo = new THREE.EdgesGeometry(planeGeo);
+        const edgeMat = new THREE.LineBasicMaterial({
+            color: thresholdInfo.colorHex,
+            transparent: true,
+            opacity: 0.9
+        });
+        const edgeLine = new THREE.LineSegments(edgeGeo, edgeMat);
+        edgeLine.position.set(cx, planeY, cz);
+        appState.scene.add(edgeLine);
+        extraVisuals.push(edgeLine);
+
+        const layer = $('label-layer');
+        if (layer) {
+            const div = document.createElement('div');
+            div.className = 'label-3d label-3d-threshold';
+            div.style.borderColor = thresholdInfo.cssColor;
+            div.textContent = `📐 ${thresholdInfo.label}: ${fmt(thresholdInfo.value)}`;
+            layer.appendChild(div);
+            appState.domLabels.push({
+                el: div,
+                mesh: { position: new THREE.Vector3(cx + spanX / 2, planeY, cz) },
+                hOffset: 0,
+                customX: null,
+                customZ: null,
+                alwaysShow: true
+            });
+        }
+    }
+
+    if (badgeEl) {
+        const planeText = (!isPie && thresholdInfo.enabled && Number.isFinite(thresholdInfo.value))
+            ? `${thresholdInfo.label} ${fmt(thresholdInfo.value)}`
+            : '기준면 꺼짐';
+        const outlierText = outlierEnabled
+            ? (outlierCount > 0 ? `이상치 ${outlierCount}건 강조` : '이상치 없음')
+            : '이상치 강조 꺼짐';
+        badgeEl.textContent = `📐 ${planeText} · 🚨 ${outlierText}`;
+    }
 }
 
 function renderLowResModelColumns(labels, values, maxVal, maxH) {
@@ -908,6 +1064,7 @@ export function updateLabels() {
 export function toggleLabels() {
     appState.showLabels = !appState.showLabels;
     appState.domLabels.forEach(l => {
+        if (l.alwaysShow) return;
         l.el.style.display = appState.showLabels ? '' : 'none';
     });
 }
@@ -962,7 +1119,7 @@ function setupRaycasting() {
             if (hits.length > 0) {
                 const hit = hits[0].object;
                 if (hoveredObject && hoveredObject !== selectedObject) {
-                    hoveredObject.material.emissive?.setHex(0x000000);
+                    hoveredObject.material.emissive?.setHex(hoveredObject.userData?.baseEmissiveHex ?? 0x000000);
                 }
                 hoveredObject = hit;
                 if (hoveredObject !== selectedObject) {
@@ -970,7 +1127,8 @@ function setupRaycasting() {
                 }
                 if (tooltip && tooltipName && tooltipValue) {
                     tooltip.style.display = 'block';
-                    tooltipName.textContent = hit.userData.name || '데이터';
+                    const outlierTag = hit.userData.isOutlier ? ' 🚨 이상치' : '';
+                    tooltipName.textContent = `${hit.userData.name || '데이터'}${outlierTag}`;
                     tooltipValue.textContent = typeof hit.userData.value === 'number'
                         ? hit.userData.value.toLocaleString()
                         : hit.userData.value;
@@ -978,7 +1136,7 @@ function setupRaycasting() {
                 container.style.cursor = 'pointer';
             } else {
                 if (hoveredObject && hoveredObject !== selectedObject) {
-                    hoveredObject.material.emissive?.setHex(0x000000);
+                    hoveredObject.material.emissive?.setHex(hoveredObject.userData?.baseEmissiveHex ?? 0x000000);
                 }
                 hoveredObject = null;
                 if (tooltip) tooltip.style.display = 'none';
@@ -1015,7 +1173,7 @@ function setupRaycasting() {
         } else {
             // 빈 공간 탭 시 선택 해제
             if (selectedObject && selectedObject.material) {
-                selectedObject.material.emissive?.setHex(0x000000);
+                selectedObject.material.emissive?.setHex(selectedObject.userData?.baseEmissiveHex ?? 0x000000);
             }
             selectedObject = null;
             if (tooltip) tooltip.style.display = 'none';
@@ -1037,7 +1195,7 @@ function setupRaycasting() {
 
 export function selectObject(mesh, idx) {
     if (selectedObject && selectedObject.material) {
-        selectedObject.material.emissive?.setHex(0x000000);
+        selectedObject.material.emissive?.setHex(selectedObject.userData?.baseEmissiveHex ?? 0x000000);
     }
     selectedObject = mesh;
     if (selectedObject && selectedObject.material) {
@@ -1114,21 +1272,32 @@ function animateLoop() {
 
         if (window.__updateGpuModalLive) window.__updateGpuModalLive();
 
-        // 실시간 부하 감지 및 자동 저사양 모델 전환 (초기 3초 워밍업 이후, 백그라운드 탭 제외)
+        // 실시간 부하 감지 및 자동 저사양 ON / 성능 회복 시 자동 OFF (초기 3초 워밍업 이후, 백그라운드 탭 제외)
         if (!document.hidden && now - sceneInitTime > 3000 && appState.autoAdaptLowSpec && !appState.lowSpecManualOverride) {
             if (!appState.lowSpecMode) {
+                highFpsStreak = 0;
                 const isLagging = measuredFps > 0 && (measuredFps < 24 || (appState.dataObjects.length > 100 && measuredFps < 30));
                 lowFpsStreak = isLagging ? lowFpsStreak + 1 : Math.max(0, lowFpsStreak - 1);
-                if (lowFpsStreak >= 12) {
+                if (lowFpsStreak >= 8) {
                     lowFpsStreak = 0;
                     setLowSpecMode(true, '3d-lite', { autoTriggered: true });
                 }
             } else if (appState.lowSpecType === '3d-lite') {
                 const isSevereLag = measuredFps > 0 && measuredFps < 14;
                 severeLowFpsStreak = isSevereLag ? severeLowFpsStreak + 1 : Math.max(0, severeLowFpsStreak - 1);
-                if (severeLowFpsStreak >= 20) {
+                if (severeLowFpsStreak >= 14) {
                     severeLowFpsStreak = 0;
+                    highFpsStreak = 0;
                     setLowSpecMode(true, '2d-only', { autoTriggered: true });
+                } else if (!appState.hardwareLowSpec && measuredFps >= 50) {
+                    highFpsStreak++;
+                    if (highFpsStreak >= 16) {
+                        highFpsStreak = 0;
+                        lowFpsStreak = 0;
+                        setLowSpecMode(false, '3d-lite', { autoRecovered: true });
+                    }
+                } else {
+                    highFpsStreak = Math.max(0, highFpsStreak - 1);
                 }
             }
         }
@@ -1141,11 +1310,40 @@ function animateLoop() {
 
     updateCameraAnim();
 
+    if (appState.outlierHalos && appState.outlierHalos.length > 0 && !appState.lowSpecMode) {
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.005);
+        for (const halo of appState.outlierHalos) {
+            const s = 0.95 + pulse * 0.25;
+            halo.scale.set(s, s, s);
+            if (halo.material) halo.material.opacity = 0.35 + pulse * 0.5;
+        }
+    }
+
     if (appState.controls) appState.controls.update();
     if (appState.renderer && appState.scene && appState.camera) {
         appState.renderer.render(appState.scene, appState.camera);
     }
     updateLabels();
+}
+
+/**
+ * 저사양 기기 감지 상태 배지(#lowspec-device-badge) UI 갱신
+ */
+export function updateLowSpecDeviceBadge() {
+    const deviceBadge = $('lowspec-device-badge');
+    if (!deviceBadge) return;
+    if (appState.lowSpecMode) {
+        if (appState.lowSpecManualOverride) {
+            deviceBadge.textContent = `⚡ 수동 저사양 모드 (${appState.lowSpecType === '2d-only' ? '2D 전용' : '3D 라이트'})`;
+            deviceBadge.style.color = '#f59e0b';
+        } else {
+            deviceBadge.textContent = `🟡 ${appState.hardwareReason || '부하 감지'} — 자동 저사양 ON`;
+            deviceBadge.style.color = '#f59e0b';
+        }
+    } else {
+        deviceBadge.textContent = `🟢 ${appState.hardwareReason || '표준/고사양 기기'} — 일반 3D 모드`;
+        deviceBadge.style.color = '#10b981';
+    }
 }
 
 /**
@@ -1156,15 +1354,20 @@ export function setLowSpecMode(enabled, type = '3d-lite', options = {}) {
     appState.lowSpecType = type;
 
     if (options.manual) {
-        appState.lowSpecManualOverride = !enabled;
-    }
-
-    if (!options.autoTriggered) {
+        appState.lowSpecManualOverride = true;
+        appState.lowSpecAutoTriggered = false;
         try {
+            localStorage.setItem('lowSpecManual', 'true');
             localStorage.setItem('lowSpecMode', enabled ? 'true' : 'false');
             localStorage.setItem('lowSpecType', type);
         } catch (e) {}
+    } else if (options.autoTriggered) {
+        appState.lowSpecAutoTriggered = enabled;
+    } else if (options.autoRecovered) {
+        appState.lowSpecAutoTriggered = false;
     }
+
+    updateLowSpecDeviceBadge();
 
     if (enabled) {
         preloadLowResModels();
@@ -1234,6 +1437,8 @@ export function setLowSpecMode(enabled, type = '3d-lite', options = {}) {
             } else if (!options.initial) {
                 showToast('⚡ <strong>3D 저사양 모델 모드 적용</strong>: 경량 GLB 모델, 해상도 1.0x 제한 및 셰이더 최적화로 렉을 방지합니다.');
             }
+        } else if (options.autoRecovered) {
+            showToast('🧊 <strong>성능 회복 감지 — 일반 3D 모드 자동 복원</strong>: 원활한 FPS가 유지되어 표준 고화질 3D 모드로 자동 복원되었습니다.');
         } else if (!options.initial) {
             showToast('🧊 <strong>표준 고화질 3D 모드 복원</strong>: 고해상도 안티앨리어싱 및 표준 모델이 복원되었습니다.');
         }

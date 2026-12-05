@@ -463,6 +463,192 @@ export function printCurrentReport() {
 }
 
 /**
+ * 현재 보고서 DOM을 독립 실행 가능한 단일 HTML 문서 문자열로 직렬화
+ */
+export function buildStandaloneReportHTML(reportEl, fallbackTitle = 'AI 분석 보고서') {
+    if (!reportEl) return '';
+    const clone = reportEl.cloneNode(true);
+    clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+    clone.querySelectorAll('.report-edit-banner').forEach(el => el.remove());
+
+    const rawTitle = clone.querySelector('.report-main-title')?.textContent?.trim() || fallbackTitle;
+    const safeTitle = rawTitle.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+    return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${safeTitle}</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 16px;
+    background: #e2e8f0;
+    color: #0f172a;
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+    line-height: 1.6;
+  }
+  .ai-report-paper {
+    width: 100%;
+    max-width: 840px;
+    margin: 0 auto;
+    background: #ffffff;
+    color: #0f172a;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 12px 36px rgba(15, 23, 42, 0.12);
+    padding: 40px 46px 56px 46px;
+  }
+  .report-doc-top {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 14px;
+    font-size: 11px; color: #475569; font-weight: 600;
+  }
+  .report-doc-confidential { color: #dc2626; font-weight: 800; letter-spacing: 0.5px; }
+  .report-doc-header {
+    border-bottom: 2px solid #4f46e5; padding-bottom: 14px; margin-bottom: 20px;
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;
+  }
+  .report-main-title { margin: 0 0 6px 0; font-size: 22px; font-weight: 900; color: #0f172a; line-height: 1.3; }
+  .report-sub-title { margin: 0; font-size: 12px; color: #475569; font-weight: 500; }
+  .report-doc-meta { text-align: right; font-size: 11px; color: #334155; line-height: 1.5; }
+  .report-meta-tag {
+    display: inline-block; background: #e0e7ff; color: #3730a3;
+    padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 700; margin-top: 4px;
+  }
+  .report-section { margin-bottom: 22px; }
+  .report-section-title {
+    font-size: 14px; font-weight: 800; color: #0f172a; margin: 0 0 10px 0;
+    display: flex; align-items: center; gap: 6px; border-left: 4px solid #4f46e5; padding-left: 8px;
+  }
+  .report-exec-box {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #3b82f6;
+    border-radius: 6px; padding: 14px 16px; font-size: 12.5px; line-height: 1.7; color: #1e293b;
+  }
+  .report-custom-focus-box {
+    background: #eef2ff; border: 1px solid #c7d2fe; border-left: 4px solid #6366f1;
+    border-radius: 6px; padding: 12px 16px; font-size: 12px; line-height: 1.65; color: #1e1b4b;
+  }
+  .report-stats-grid-8 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .report-kpi-card {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; text-align: center;
+  }
+  .report-kpi-label { font-size: 10px; color: #475569; font-weight: 700; margin-bottom: 3px; }
+  .report-kpi-val { font-size: 15px; font-weight: 800; color: #4338ca; }
+  .report-visual-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .report-visual-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; background: #f8fafc; }
+  .report-visual-card h5 { margin: 0 0 6px 0; font-size: 11px; font-weight: 700; color: #1e293b; }
+  .report-visual-card img {
+    width: 100%; height: 180px; object-fit: contain; border-radius: 6px; background: #0f172a; display: block;
+  }
+  .report-visual-caption { margin-top: 6px; font-size: 10px; color: #64748b; text-align: center; }
+  .report-visual-card-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0;
+  }
+  .report-visual-card-header h5 { margin: 0; font-size: 12px; font-weight: 700; color: #0f172a; }
+  .report-visual-badge {
+    font-size: 10px; font-weight: 700; color: #4f46e5; background: #e0e7ff; padding: 2px 7px; border-radius: 4px;
+  }
+  .report-chart-img-wrap {
+    width: 100%; min-height: 220px; display: flex; align-items: center; justify-content: center;
+    background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px;
+  }
+  .report-2d-chart-img { max-width: 100%; max-height: 300px; width: auto !important; height: auto !important; background: transparent !important; }
+  .report-deep-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .report-deep-card {
+    background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 6px; padding: 12px;
+    font-size: 11.5px; line-height: 1.6; color: #581c87;
+  }
+  .report-deep-card.warning { background: #fffbeb; border-color: #fef3c7; color: #92400e; }
+  .report-deep-card.success { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+  .report-deep-card.info { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+  .report-deep-title { font-size: 12px; font-weight: 800; margin-bottom: 4px; }
+  .report-table-scroll { width: 100%; overflow-x: auto; }
+  .report-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 10px; background: #ffffff; color: #0f172a; }
+  .report-table th, .report-table td { border: 1px solid #cbd5e1; padding: 6px 10px; text-align: left; }
+  .report-table th { background: #f1f5f9; color: #334155; font-weight: 700; }
+  .report-table tr:nth-child(even) td { background: #f8fafc; }
+  .report-hist-track { width: 100%; min-width: 72px; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+  .report-hist-fill { height: 100%; background: linear-gradient(90deg, #4f46e5, #06b6d4); border-radius: 999px; }
+  .report-badge-tag { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+  .report-badge-tag.high { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+  .report-badge-tag.low { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  .report-badge-tag.target { background: #e0e7ff; color: #3730a3; border: 1px solid #a5b4fc; }
+  .report-recom-list { display: flex; flex-direction: column; gap: 8px; }
+  .report-recom-item {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3px solid #10b981;
+    border-radius: 6px; padding: 10px 14px; font-size: 12px; line-height: 1.6; color: #1e293b;
+    display: flex; gap: 10px;
+  }
+  .report-recom-badge {
+    background: #10b981; color: #fff; font-weight: 800; font-size: 10px; border-radius: 50%;
+    width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px;
+  }
+  .report-recom-content { flex: 1; }
+  .report-approval-block { margin-top: 26px; display: flex; justify-content: flex-end; }
+  .report-approval-table { border-collapse: collapse; font-size: 10px; text-align: center; }
+  .report-approval-table th, .report-approval-table td { border: 1px solid #cbd5e1; padding: 3px 12px; }
+  .report-approval-table th { background: #f1f5f9; color: #475569; font-weight: 600; }
+  .report-approval-table td.sign-cell { height: 38px; color: #94a3b8; vertical-align: middle; }
+  code { background: #f1f5f9; color: #3730a3; padding: 1px 5px; border-radius: 4px; font-size: 0.9em; }
+  @media (max-width: 720px) {
+    .ai-report-paper { padding: 22px 18px; }
+    .report-stats-grid-8 { grid-template-columns: repeat(2, 1fr); }
+    .report-visual-grid, .report-deep-grid { grid-template-columns: 1fr; }
+  }
+  @media print {
+    body { background: #ffffff; padding: 0; }
+    .ai-report-paper { box-shadow: none; border: none; padding: 0; max-width: 100%; }
+    .report-kpi-card, .report-visual-card, .report-deep-card, .report-approval-block { break-inside: avoid; }
+    @page { size: A4 portrait; margin: 10mm 12mm; }
+  }
+</style>
+</head>
+<body>
+  <main class="ai-report-paper">
+    <div class="ai-report-content">
+      ${clone.innerHTML}
+    </div>
+  </main>
+</body>
+</html>`;
+}
+
+/**
+ * 💾 보고서를 독립 실행 가능한 단일 HTML 파일로 다운로드
+ */
+export function exportReportAsHTML() {
+    const aiReportContent = $('ai-report-content');
+    if (!aiReportContent || !aiReportContent.innerText.trim()) {
+        showToast('⚠️ 저장할 보고서 내용이 없습니다. 먼저 보고서를 작성해 주세요.');
+        return false;
+    }
+
+    const html = buildStandaloneReportHTML(aiReportContent);
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const rawTitle = aiReportContent.querySelector('.report-main-title')?.textContent?.trim() || 'AI_분석보고서';
+    const safeTitle = rawTitle.replace(/[^\w가-힣-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'AI_분석보고서';
+    const now = new Date();
+    const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${safeTitle}_${stamp}.html`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    showToast('💾 <strong>단일 HTML 보고서 저장 완료!</strong> 오프라인에서도 브라우저로 바로 열어보실 수 있습니다.');
+    return true;
+}
+
+/**
  * 현재 렌더링된 보고서를 구조화된 Markdown 문자열로 변환
  */
 function convertReportElementToMarkdown(rootEl) {
@@ -2181,6 +2367,7 @@ export function bindAiReportEvents() {
     const reportEditLabel = $('report-edit-label');
     const btnReportCopy = $('btn-report-copy');
     const btnReportCopyMd = $('btn-report-copy-md');
+    const btnReportExportHtml = $('btn-report-export-html');
     const btnReportPrint = $('btn-report-print');
     const aiReportPaper = $('ai-report-paper');
     const aiReportContent = $('ai-report-content');
@@ -2397,6 +2584,9 @@ export function bindAiReportEvents() {
             showToast('⚠️ Markdown 복사에 실패했습니다.');
         }
     });
+
+    // 단일 HTML 보고서 저장
+    btnReportExportHtml?.addEventListener('click', exportReportAsHTML);
 
     // 인쇄
     btnReportPrint?.addEventListener('click', printCurrentReport);

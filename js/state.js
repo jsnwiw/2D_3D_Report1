@@ -41,11 +41,14 @@ export const appState = {
     filterKeyword: '',
     dataLimit: 30, // 기본 상위 30개 표시 (대용량 최적화)
 
-    // 저사양 기기 최적화 및 렉 방지 모드
+    // 저사양 기기 최적화 및 렉 방지 모드 (기본값: 일반 3D 시각화 + 자동 감지 ON)
     lowSpecMode: false,
     lowSpecType: '3d-lite', // '3d-lite' (3D 저사양 모델 최적화) 또는 '2d-only' (초경량 2D 모드)
-    autoAdaptLowSpec: true, // 고사양 기기에서도 실시간 부하(FPS 저하) 시 자동으로 저사양 모델 전환
-    lowSpecManualOverride: false, // 사용자가 수동으로 일반 모드 복원 시 자동 전환 일시 억제
+    autoAdaptLowSpec: true, // 하드웨어/FPS 부하 감지 시 자동으로 저사양 ON/OFF 전환
+    lowSpecManualOverride: false, // 사용자가 수동으로 전환 시 자동 전환 일시 억제
+    lowSpecAutoTriggered: false, // 런타임 부하 감지로 자동 전환되었는지 여부
+    hardwareLowSpec: false, // 초기 하드웨어 사양 자체가 저사양인지 여부
+    hardwareReason: '표준/고사양 기기 감지',
 
     // Three.js 씬 및 3D 렌더링 객체
     scene: null,
@@ -61,6 +64,11 @@ export const appState = {
     activeMeshIndex: -1,
     showLabels: true,
     current3DStyle: 'box', // 현재 적용된 3D 시각화 지오메트리 스타일
+    showThresholdPlane: true,
+    thresholdMode: 'mean', // 'mean' | 'median' | 'target'
+    thresholdTargetValue: null,
+    highlightOutliers3D: true,
+    outlierHalos: [],
 
     // 2D Chart.js 인스턴스
     chart2d: null,
@@ -100,14 +108,93 @@ export const appState = {
 window.appState = appState;
 
 // ---------------------------------------------------------------------------
-// 저사양 상태 초기화 함수 – 페이지 로드 시 호출
+// 하드웨어 사양 기반 저사양 자동 감지 & 초기 상태 결정 (기본: 일반 3D 시각화)
 // ---------------------------------------------------------------------------
+export function detectHardwareLowSpecProfile() {
+    const mem = navigator.deviceMemory || 8;
+    const cores = navigator.hardwareConcurrency || 8;
+    const info = getSystemInfo();
+    const gpuStr = String(info.gpuRenderer || '').toLowerCase();
+
+    let maxRenderbuffer = 8192;
+    try {
+        const c = document.createElement('canvas');
+        const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+        if (gl) {
+            maxRenderbuffer = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 8192;
+        }
+    } catch (e) { /* ignore */ }
+
+    const isSoftwareOrLegacyGpu =
+        /swiftshader|llvmpipe|microsoft basic render|mali-4|adreno \(tm\) [234]\d{2}|powervr sgx/i.test(gpuStr) ||
+        (/intel\(r\) hd graphics\b/i.test(gpuStr) && !/uhd|iris|arc/i.test(gpuStr));
+
+    const reasons = [];
+    if (mem <= 2) reasons.push(`메모리 ${mem}GB`);
+    if (cores < 4) reasons.push(`CPU ${cores}코어`);
+    if (maxRenderbuffer <= 4096) reasons.push(`렌더버퍼 ${maxRenderbuffer}px`);
+    if (isSoftwareOrLegacyGpu) reasons.push('저사양/소프트웨어 GPU');
+
+    const isLowSpec = reasons.length > 0;
+    return {
+        isLowSpec,
+        mem,
+        cores,
+        gpuRenderer: info.gpuRenderer,
+        reason: isLowSpec ? `저사양 하드웨어 감지 (${reasons.join(', ')})` : `표준/고사양 기기 (${cores}코어 · 일반 3D 모드)`
+    };
+}
+
+export function resolveInitialLowSpecState() {
+    const hw = detectHardwareLowSpecProfile();
+    appState.hardwareLowSpec = hw.isLowSpec;
+    appState.hardwareReason = hw.reason;
+
+    let isManual = false;
+    let savedMode = null;
+    let savedType = '3d-lite';
+    let savedAutoAdapt = null;
+
+    try {
+        isManual = localStorage.getItem('lowSpecManual') === 'true';
+        savedMode = localStorage.getItem('lowSpecMode');
+        savedType = localStorage.getItem('lowSpecType') || '3d-lite';
+        savedAutoAdapt = localStorage.getItem('autoAdaptLowSpec');
+    } catch (e) { /* ignore */ }
+
+    const autoAdapt = savedAutoAdapt !== null ? savedAutoAdapt !== 'false' : true;
+
+    // 수동 고정 설정이 있으면 존중하고, 아니면 하드웨어 감지에 따라 자동 켜기/끄기 (기본 일반 3D 우선)
+    if (isManual && savedMode !== null) {
+        return {
+            enabled: savedMode === 'true',
+            type: savedType === '2d-only' ? '2d-only' : '3d-lite',
+            autoAdapt,
+            manual: true,
+            hardwareLowSpec: hw.isLowSpec,
+            hardwareReason: hw.reason
+        };
+    }
+
+    return {
+        enabled: hw.isLowSpec,
+        type: '3d-lite',
+        autoAdapt,
+        manual: false,
+        hardwareLowSpec: hw.isLowSpec,
+        hardwareReason: hw.reason
+    };
+}
+
+window.__getInitialLowSpecState = resolveInitialLowSpecState;
+
 window.__initLowSpecStateOnLoad = () => {
-    // Enable low‑spec mode by default and set to ultra‑light 2D‑only mode
-    const init = { enabled: true, type: '2d-only', autoAdapt: false };
+    const init = resolveInitialLowSpecState();
     appState.lowSpecMode = init.enabled;
     appState.lowSpecType = init.type;
     appState.autoAdaptLowSpec = init.autoAdapt;
+    appState.lowSpecManualOverride = init.manual;
+    appState.lowSpecAutoTriggered = !init.manual && init.enabled;
 };
 
 // 알림 토스트 팝업 헬퍼

@@ -296,6 +296,31 @@
                             <option value="radar">🕸 레이더 차트 (다면 평가)</option>
                         </select>
                     </div>
+                    <!-- 3D 기준 평면 & 이상치 하이라이트 제어 -->
+                    <div class="control-group threshold-control-box">
+                        <div class="threshold-toggle-row">
+                            <label for="toggle-threshold-plane" class="threshold-check-label">
+                                <input type="checkbox" id="toggle-threshold-plane" checked>
+                                <span>📐 3D 기준 평면 표시</span>
+                            </label>
+                            <select id="threshold-mode" class="threshold-mode-select" title="3D/2D 기준선 유형 선택">
+                                <option value="mean" selected>📊 평균선 (Mean)</option>
+                                <option value="median">📍 중앙값선 (Median)</option>
+                                <option value="target">🎯 목표치 지정</option>
+                            </select>
+                        </div>
+                        <div id="threshold-target-row" class="threshold-target-row" style="display:none;">
+                            <label for="threshold-target-value">🎯 목표 수치:</label>
+                            <input type="number" id="threshold-target-value" placeholder="목표값 입력...">
+                        </div>
+                        <div class="threshold-toggle-row" style="margin-top:6px;">
+                            <label for="toggle-outlier-highlight" class="threshold-check-label">
+                                <input type="checkbox" id="toggle-outlier-highlight" checked>
+                                <span>🚨 이상치(Anomaly) 3D 자동 강조</span>
+                            </label>
+                        </div>
+                        <div id="threshold-summary-badge" class="threshold-summary-badge">📐 데이터 로드 시 기준선·이상치가 자동 표시됩니다</div>
+                    </div>
                     <button id="apply-btn" class="apply-btn">✨ 시각화 수동 적용</button>
                 </div>
             </div>
@@ -367,6 +392,13 @@
                             <option value="desc">내림차순 (큰 값부터)</option>
                             <option value="asc">오름차순 (작은 값부터)</option>
                         </select>
+                    </div>
+
+                    <!-- 7. 필터링된 결과 CSV 내보내기 -->
+                    <div class="control-group">
+                        <button type="button" id="btn-export-filtered-csv" class="btn-export-csv" title="현재 필터·정렬·상위 N 제한이 적용된 데이터를 CSV(UTF-8 BOM)로 다운로드">
+                            📥 필터 결과 CSV 저장
+                        </button>
                     </div>
                 </div>
             </div>
@@ -560,7 +592,10 @@
         </div>
         <!-- 원본 데이터 행렬 및 다축 틀고정(Sticky) 테이블 -->
         <div id="data-table-container">
-            <h4>📄 데이터 표 (Data Table) <span id="row-count"></span></h4>
+            <div class="data-table-header-row">
+                <h4>📄 데이터 표 (Data Table) <span id="row-count"></span></h4>
+                <button type="button" id="btn-export-table-csv" class="small-btn btn-export-table-csv" title="현재 필터가 적용된 데이터를 CSV로 저장">📥 필터 CSV</button>
+            </div>
             <div id="data-table-scroll">
                 <table id="data-table"></table>
             </div>
@@ -779,6 +814,9 @@
                     </button>
                     <button type="button" id="btn-report-copy-md" class="report-btn-tool" title="보고서를 Markdown(.md) 형식으로 복사">
                         📝 MD 복사
+                    </button>
+                    <button type="button" id="btn-report-export-html" class="report-btn-tool" title="보고서를 독립 실행 가능한 단일 HTML 파일로 저장">
+                        💾 HTML 저장
                     </button>
                     <button type="button" id="btn-report-print" class="report-btn-primary" title="A4 용지 인쇄 및 PDF 저장">
                         🖨️ 인쇄 / PDF 저장

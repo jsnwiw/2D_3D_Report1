@@ -5,26 +5,27 @@
   window.lowspecChart = null;
   window.cachedLowSpecData = null;
 
-  // 1️⃣ 메모리 기반 감지 (4 GB 이하이면 저사양으로 간주)
+  // 1️⃣ 메모리 기반 감지 (2 GB 이하이면 저사양으로 간주)
   const mem = navigator.deviceMemory || 8;
-  if (mem <= 4) window.isLowSpec = true;
+  if (mem <= 2) window.isLowSpec = true;
 
-  // 2️⃣ CPU 코어 기반 감지 (4코어 이하)
+  // 2️⃣ CPU 코어 기반 감지 (4코어 미만)
   const cores = navigator.hardwareConcurrency || 8;
-  if (cores <= 4) window.isLowSpec = true;
+  if (cores < 4) window.isLowSpec = true;
 
-  // 3️⃣ WebGL 파라미터 기반 감지 (MAX_RENDERBUFFER_SIZE ≤ 4096)
+  // 3️⃣ WebGL 파라미터 및 소프트웨어 GPU 기반 감지
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
   if (gl) {
     const maxSize = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
     if (maxSize && maxSize <= 4096) window.isLowSpec = true;
-  }
-
-  // 4️⃣ 고해상도 모바일 픽셀 밀도 (DPR > 2 && 모바일 화면)
-  const isMobile = window.innerWidth <= 768 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  if (isMobile && window.devicePixelRatio && window.devicePixelRatio > 2) {
-    window.isLowSpec = true;
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    if (dbg) {
+      const renderer = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
+      if (/swiftshader|llvmpipe|microsoft basic render|mali-4|adreno \(tm\) [234]\d{2}/i.test(renderer)) {
+        window.isLowSpec = true;
+      }
+    }
   }
 
   console.log('[LowSpec] deviceMemory=', mem, 'cores=', cores, 'isLowSpec=', window.isLowSpec);
@@ -141,7 +142,7 @@
       const nextState = !isCurrentlyOn;
       const type = menuType ? menuType.value : '3d-lite';
       if (window.__setLowSpecMode) {
-        window.__setLowSpecMode(nextState, type);
+        window.__setLowSpecMode(nextState, type, { manual: true });
       }
     });
 
@@ -149,21 +150,21 @@
     menuCheckbox?.addEventListener('change', (e) => {
       const type = menuType ? menuType.value : '3d-lite';
       if (window.__setLowSpecMode) {
-        window.__setLowSpecMode(e.target.checked, type);
+        window.__setLowSpecMode(e.target.checked, type, { manual: true });
       }
     });
 
     // 메뉴 드로어 모드 변경 (3D 라이트 vs 2D 전용)
     menuType?.addEventListener('change', (e) => {
       if (window.__setLowSpecMode) {
-        window.__setLowSpecMode(true, e.target.value);
+        window.__setLowSpecMode(true, e.target.value, { manual: true });
       }
     });
 
     // 2D 카드에서 3D로 즉시 전환 버튼
     to3dBtn?.addEventListener('click', () => {
       if (window.__setLowSpecMode) {
-        window.__setLowSpecMode(true, '3d-lite');
+        window.__setLowSpecMode(false, '3d-lite', { manual: true });
       }
     });
 
@@ -172,17 +173,20 @@
       renderLowSpecChart();
     });
 
-    // 저장된 설정 복원 또는 저사양 자동 적용
+    // 수동 고정 설정이 없는 경우 일반 3D 우선 + 저사양 하드웨어만 자동 3D-lite 적용
+    let isManual = false;
     let savedMode = null;
     let savedType = '3d-lite';
     try {
+      isManual = localStorage.getItem('lowSpecManual') === 'true';
       savedMode = localStorage.getItem('lowSpecMode');
       savedType = localStorage.getItem('lowSpecType') || '3d-lite';
     } catch (e) {}
 
-    const shouldEnable = savedMode === 'true' || (savedMode === null && window.isLowSpec);
-    if (shouldEnable && window.__setLowSpecMode) {
-      window.__setLowSpecMode(true, savedType);
+    if (isManual && savedMode !== null && window.__setLowSpecMode) {
+      window.__setLowSpecMode(savedMode === 'true', savedType, { initial: true, manual: true });
+    } else if (window.isLowSpec && window.__setLowSpecMode) {
+      window.__setLowSpecMode(true, '3d-lite', { initial: true, autoTriggered: true });
     }
   };
 

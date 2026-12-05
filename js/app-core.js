@@ -7,7 +7,7 @@
  */
 
 import { $, appState, showToast } from './state.js';
-import { loadAndParseFile } from './parser.js';
+import { loadAndParseFile, exportFilteredCSV } from './parser.js';
 import {
     analyzeData,
     displayAnalysis,
@@ -46,6 +46,19 @@ export function applyVisualization() {
     if (!appState.parsedData) return;
     const res = render2DChart();
     if (res && res.labels && res.values) {
+        // 부하로 인해 자동 2D 전용 전환된 상태에서 데이터 개수가 줄어들면 3D 라이트/일반 3D로 자동 복원
+        if (
+            appState.lowSpecMode &&
+            appState.lowSpecType === '2d-only' &&
+            appState.lowSpecAutoTriggered &&
+            !appState.lowSpecManualOverride &&
+            appState.autoAdaptLowSpec &&
+            res.labels.length <= 50 &&
+            window.__setLowSpecMode
+        ) {
+            window.__setLowSpecMode(appState.hardwareLowSpec, '3d-lite', { autoRecovered: !appState.hardwareLowSpec });
+            return;
+        }
         render3DVisualization(res.labels, res.values);
         if (window.__renderLowSpecChartWithData) {
             const yName = appState.parsedData.headers[appState.analysisResult?.bestYCol || 1] || '지표';
@@ -135,6 +148,13 @@ export function bindFilterAndOptionEvents(processData) {
     const customColorCode = $('custom-theme-color-code');
     const rangeMin = $('range-min');
     const rangeMax = $('range-max');
+    const toggleThresholdPlane = $('toggle-threshold-plane');
+    const thresholdModeSelect = $('threshold-mode');
+    const thresholdTargetRow = $('threshold-target-row');
+    const thresholdTargetInput = $('threshold-target-value');
+    const toggleOutlierHighlight = $('toggle-outlier-highlight');
+    const btnExportFilteredCsv = $('btn-export-filtered-csv');
+    const btnExportTableCsv = $('btn-export-table-csv');
 
     // 파일 업로드
     csvUpload?.addEventListener('change', (e) => {
@@ -263,6 +283,78 @@ export function bindFilterAndOptionEvents(processData) {
         if (sortSelect) sortSelect.value = 'none';
         if (appState.parsedData) applyVisualization();
     });
+
+    // 3D 기준 평면 & 이상치 하이라이트
+    toggleThresholdPlane?.addEventListener('change', () => {
+        appState.showThresholdPlane = toggleThresholdPlane.checked;
+        if (appState.parsedData) applyVisualization();
+    });
+    thresholdModeSelect?.addEventListener('change', () => {
+        appState.thresholdMode = thresholdModeSelect.value;
+        if (thresholdTargetRow) {
+            thresholdTargetRow.style.display = thresholdModeSelect.value === 'target' ? 'flex' : 'none';
+        }
+        if (thresholdModeSelect.value === 'target' && thresholdTargetInput && !thresholdTargetInput.value && appState.parsedData) {
+            const yIdx = parseInt(yAxisSelect?.value || 1);
+            const colName = appState.parsedData.headers[yIdx];
+            const meanVal = appState.analysisResult?.numericStats?.[colName]?.mean;
+            if (Number.isFinite(meanVal)) {
+                thresholdTargetInput.value = Math.round(meanVal * 1.1);
+                appState.thresholdTargetValue = parseFloat(thresholdTargetInput.value);
+            }
+        }
+        if (appState.parsedData) applyVisualization();
+    });
+    thresholdTargetInput?.addEventListener('input', () => {
+        const val = parseFloat(thresholdTargetInput.value);
+        appState.thresholdTargetValue = Number.isFinite(val) ? val : null;
+        if (appState.parsedData && appState.thresholdMode === 'target') applyVisualization();
+    });
+    toggleOutlierHighlight?.addEventListener('change', () => {
+        appState.highlightOutliers3D = toggleOutlierHighlight.checked;
+        if (appState.parsedData) applyVisualization();
+    });
+
+    // 필터링된 데이터 CSV 내보내기
+    const handleExportFilteredCsv = () => {
+        if (!appState.parsedData) {
+            showToast('⚠️ 먼저 CSV 또는 엑셀 데이터를 업로드해 주세요.');
+            return;
+        }
+        const filteredRows = getFilteredRows();
+        const fileName = appState.currentUploadedFile?.name || 'dataset';
+        exportFilteredCSV(appState.parsedData.headers, filteredRows, fileName);
+    };
+    btnExportFilteredCsv?.addEventListener('click', handleExportFilteredCsv);
+    btnExportTableCsv?.addEventListener('click', handleExportFilteredCsv);
+
+    // 저사양 자동 감지 On/Off 토글 바인딩
+    const autoAdaptToggle = $('menu-autoadapt-toggle');
+    if (autoAdaptToggle) {
+        autoAdaptToggle.checked = appState.autoAdaptLowSpec !== false;
+        autoAdaptToggle.addEventListener('change', () => {
+            const enabled = autoAdaptToggle.checked;
+            appState.autoAdaptLowSpec = enabled;
+            try {
+                localStorage.setItem('autoAdaptLowSpec', enabled ? 'true' : 'false');
+            } catch (e) {}
+
+            if (enabled) {
+                appState.lowSpecManualOverride = false;
+                try { localStorage.removeItem('lowSpecManual'); } catch (e) {}
+                if (window.__getInitialLowSpecState && window.__setLowSpecMode) {
+                    const state = window.__getInitialLowSpecState();
+                    window.__setLowSpecMode(state.enabled, state.type, {
+                        autoTriggered: state.enabled,
+                        autoRecovered: !state.enabled && appState.lowSpecMode
+                    });
+                }
+                showToast('🤖 <strong>저사양 자동 감지 활성화</strong>: 기기 사양 및 실시간 FPS에 따라 자동으로 저사양 모드를 켜거나 끕니다.');
+            } else {
+                showToast('⚙️ 저사양 자동 전환이 꺼졌습니다. 필요 시 수동으로 전환할 수 있습니다.');
+            }
+        });
+    }
 
     // 컬러 테마
     colorThemeSelect?.addEventListener('change', () => {

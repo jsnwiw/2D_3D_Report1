@@ -59,13 +59,25 @@ function main() {
   entries.push(newEntry);
 
   // Write pretty JSON (2‑space indent)
-  fs.writeFileSync(patchJsonPath, JSON.stringify(entries, null, 2), 'utf8');
+  fs.writeFileSync(patchJsonPath, JSON.stringify(entries, null, 2) + '\n', 'utf8');
 
-  // Append markdown entry
-  const mdHeader = `## ${newVersion} (${newEntry.date})\n`;
+  // Insert markdown entry right under the release notes heading
+  const mdHeader = `### ✨ ${newVersion} (${newEntry.date})\n`;
   const mdNotes = notes.map(n => `- ${n}`).join('\n');
-  const mdBlock = `\n${mdHeader}${mdNotes}\n`;
-  fs.appendFileSync(mdPath, mdBlock, 'utf8');
+  const mdBlock = `${mdHeader}${mdNotes}\n`;
+  const marker = '## 📝 패치 내역 (Release & Patch Notes)';
+  if (fs.existsSync(mdPath)) {
+    const existing = fs.readFileSync(mdPath, 'utf8');
+    const idx = existing.indexOf(marker);
+    if (idx !== -1) {
+      const pos = idx + marker.length;
+      fs.writeFileSync(mdPath, existing.slice(0, pos) + '\n\n' + mdBlock + existing.slice(pos), 'utf8');
+    } else {
+      fs.appendFileSync(mdPath, `\n${mdBlock}`, 'utf8');
+    }
+  } else {
+    fs.writeFileSync(mdPath, `${marker}\n\n${mdBlock}`, 'utf8');
+  }
 
   console.log(`Added patch note ${newVersion}`);
 }

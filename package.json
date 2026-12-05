@@ -5,6 +5,8 @@
   "main": "index.html",
   "scripts": {
     "add-patch": "node scripts/add_patch_note.js",
+    "auto-patch": "node scripts/auto_patch_note.js",
+    "sync-patch": "node scripts/auto_patch_note.js --sync",
     "sync-projects": "node scripts/sync_github_projects.js"
   },
   "author": "",
