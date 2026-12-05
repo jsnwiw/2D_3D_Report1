@@ -113,8 +113,5 @@ graph TD
 ---
 
 ## 📬 Contact & Portfolio
-
-- **Portfolio Hub:** [https://app.notion.com/p/42383340231e8094972df457ecb7b0f6](https://app.notion.com/p/42383340231e8094972df457ecb7b0f6)
 - **GitHub:** [@jsnwiw](https://github.com/jsnwiw)
 - **Email:** [jshbzjxhsbz@gmail.com](mailto:jshbzjxhsbz@gmail.com)
-- **Phone:** 010-2920-8477
